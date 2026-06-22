@@ -4,6 +4,7 @@
 #include "Battle/TTDBattleBuildingActor.h"
 #include "Battle/TTDBattleCastleActor.h"
 #include "Battle/TTDBattleEnemyActor.h"
+#include "Battle/TTDBattleFriendlyUnitActor.h"
 #include "Battle/TTDBattleProjectileActor.h"
 #include "Battle/TTDBattleSpawnPointActor.h"
 #include "Battle/TTDBattleTargetInterface.h"
@@ -340,6 +341,7 @@ void UTTDBattleWorldSubsystem::EndBattle(const ETTDBattleState FinalState)
 
 	ReleaseActiveProjectiles();
 	ReleaseActiveEnemies();
+	ReleaseActiveFriendlyUnits();
 	ReleaseActiveBuildings();
 	PendingSpawns.Reset();
 	RemainingUnspawnedWeight = 0.0f;
@@ -607,6 +609,7 @@ bool UTTDBattleWorldSubsystem::UpgradeBuilding(ATTDBattleBuildingActor* Building
 	FTTDBattleBuildingRuntimeStats RuntimeStats = ApplyUpgradeModifiers(Building->GetRuntimeStats(), UpgradeOption->Modifiers);
 	NormalizeRuntimeStats(RuntimeStats);
 	Building->ApplyRuntimeStats(RuntimeStats);
+	Building->AddAttackStatusEffects(UpgradeOption->AddedStatusEffects);
 	Building->IncrementLevel();
 	Building->AddUpgradePartCost(UpgradeOption->PartId, PartCost);
 	BroadcastInventoryChanged();
@@ -640,6 +643,7 @@ bool UTTDBattleWorldSubsystem::SellBuilding(ATTDBattleBuildingActor* Building, F
 
 	ActiveBuildings.Remove(Building);
 	UnregisterBattleTarget(Building);
+	ReleaseFriendlyUnitsForOwner(Building);
 	ReleaseBattleActor(Building);
 	BroadcastInventoryChanged();
 	return true;
@@ -1001,6 +1005,7 @@ void UTTDBattleWorldSubsystem::HandleBuildingDestroyed(ATTDBattleBuildingActor* 
 
 	ActiveBuildings.Remove(DestroyedBuilding);
 	UnregisterBattleTarget(DestroyedBuilding);
+	ReleaseFriendlyUnitsForOwner(DestroyedBuilding);
 
 	if (UTTDObjectPoolWorldSubsystem* PoolSubsystem = GetWorld() ? GetWorld()->GetSubsystem<UTTDObjectPoolWorldSubsystem>() : nullptr)
 	{
@@ -1012,6 +1017,23 @@ void UTTDBattleWorldSubsystem::HandleBuildingDestroyed(ATTDBattleBuildingActor* 
 	}
 
 	BroadcastInventoryChanged();
+}
+
+void UTTDBattleWorldSubsystem::HandleFriendlyUnitDestroyed(ATTDBattleFriendlyUnitActor* DestroyedUnit)
+{
+	if (!DestroyedUnit)
+	{
+		return;
+	}
+
+	const int32 RemovedCount = ActiveFriendlyUnits.Remove(DestroyedUnit);
+	if (RemovedCount <= 0)
+	{
+		return;
+	}
+
+	UnregisterBattleTarget(DestroyedUnit);
+	ReleaseBattleActor(DestroyedUnit);
 }
 
 void UTTDBattleWorldSubsystem::HandleEnemyKilled(ATTDBattleEnemyActor* Enemy)
@@ -1067,6 +1089,28 @@ bool UTTDBattleWorldSubsystem::IsBattleInstanceCurrent(const int32 InBattleInsta
 
 UObject* UTTDBattleWorldSubsystem::FindNearestBattleTarget(const FVector& FromLocation) const
 {
+	UObject* BestAttractor = nullptr;
+	float BestAttractorDistanceSquared = TNumericLimits<float>::Max();
+	for (ATTDBattleBuildingActor* Building : ActiveBuildings)
+	{
+		if (!IsValid(Building) || !Building->IsBattleTargetAlive_Implementation() || Building->GetAttractionRange() <= 0.0f)
+		{
+			continue;
+		}
+
+		const float DistanceSquared = FVector::DistSquared2D(FromLocation, Building->GetActorLocation());
+		if (DistanceSquared <= FMath::Square(Building->GetAttractionRange()) && DistanceSquared < BestAttractorDistanceSquared)
+		{
+			BestAttractorDistanceSquared = DistanceSquared;
+			BestAttractor = Building;
+		}
+	}
+
+	if (BestAttractor)
+	{
+		return BestAttractor;
+	}
+
 	UObject* BestTarget = nullptr;
 	float BestDistanceSquared = TNumericLimits<float>::Max();
 
@@ -1116,6 +1160,104 @@ ATTDBattleEnemyActor* UTTDBattleWorldSubsystem::FindNearestEnemy(const FVector& 
 	}
 
 	return BestEnemy;
+}
+
+int32 UTTDBattleWorldSubsystem::CountActiveFriendlyUnitsForOwner(const ATTDBattleBuildingActor* OwningBuilding) const
+{
+	if (!OwningBuilding)
+	{
+		return 0;
+	}
+
+	int32 Count = 0;
+	for (const ATTDBattleFriendlyUnitActor* FriendlyUnit : ActiveFriendlyUnits)
+	{
+		if (IsValid(FriendlyUnit) && FriendlyUnit->IsAlive() && FriendlyUnit->GetOwningBuilding() == OwningBuilding)
+		{
+			++Count;
+		}
+	}
+	return Count;
+}
+
+bool UTTDBattleWorldSubsystem::SpawnFriendlyUnitForBuilding(ATTDBattleBuildingActor* OwningBuilding, const FName FriendlyUnitId, const float SpawnRadius)
+{
+	if (BattleState != ETTDBattleState::Running || !IsValid(OwningBuilding) || FriendlyUnitId.IsNone())
+	{
+		return false;
+	}
+
+	const FTTDFriendlyUnitDefinition* FriendlyUnitDefinition = FriendlyUnitDefinitions.Find(FriendlyUnitId);
+	if (!FriendlyUnitDefinition)
+	{
+		UE_LOG(LogTTDBattle, Warning, TEXT("Building %s tried to spawn missing friendly unit %s."), *OwningBuilding->GetBuildingId().ToString(), *FriendlyUnitId.ToString());
+		return false;
+	}
+
+	UClass* FriendlyUnitClass = ResolveFriendlyUnitClass(*FriendlyUnitDefinition);
+	if (!IsPoolableActorClass(FriendlyUnitClass, ATTDBattleFriendlyUnitActor::StaticClass()))
+	{
+		UE_LOG(LogTTDBattle, Warning, TEXT("Friendly unit %s has invalid class %s."), *FriendlyUnitId.ToString(), *GetNameSafe(FriendlyUnitClass));
+		return false;
+	}
+
+	const int32 ExistingCount = CountActiveFriendlyUnitsForOwner(OwningBuilding);
+	const float SafeSpawnRadius = FMath::Max(0.0f, SpawnRadius);
+	const float AngleRadians = ExistingCount * (2.0f * PI / 6.0f);
+	const FVector SpawnOffset(
+		FMath::Cos(AngleRadians) * SafeSpawnRadius,
+		FMath::Sin(AngleRadians) * SafeSpawnRadius,
+		0.0f);
+	const FVector HomeLocation = OwningBuilding->GetActorLocation();
+	const FTransform SpawnTransform(OwningBuilding->GetActorRotation(), HomeLocation + SpawnOffset, FVector::OneVector);
+
+	AActor* Actor = nullptr;
+	bool bFromPool = false;
+	if (UTTDObjectPoolWorldSubsystem* PoolSubsystem = GetWorld() ? GetWorld()->GetSubsystem<UTTDObjectPoolWorldSubsystem>() : nullptr)
+	{
+		Actor = PoolSubsystem->AcquireActor(FriendlyUnitClass, SpawnTransform, this, bFromPool);
+	}
+
+	ATTDBattleFriendlyUnitActor* FriendlyUnit = Cast<ATTDBattleFriendlyUnitActor>(Actor);
+	if (!FriendlyUnit)
+	{
+		UE_LOG(LogTTDBattle, Warning, TEXT("Friendly unit class %s could not be acquired from the object pool."), *GetNameSafe(FriendlyUnitClass));
+		return false;
+	}
+
+	FriendlyUnit->InitializeFriendlyUnit(*FriendlyUnitDefinition, OwningBuilding, HomeLocation, BattleInstanceId);
+	ActiveFriendlyUnits.Add(FriendlyUnit);
+	RegisterBattleTarget(FriendlyUnit);
+	return true;
+}
+
+void UTTDBattleWorldSubsystem::ApplyDamageToEnemiesInRadius(
+	const FVector& Origin,
+	const float Damage,
+	const float Radius,
+	UObject* DamageSource,
+	const TArray<FTTDBattleStatusEffect>& StatusEffects)
+{
+	const float RadiusSquared = FMath::Square(FMath::Max(0.0f, Radius));
+	TArray<TObjectPtr<ATTDBattleEnemyActor>> EnemySnapshot = ActiveEnemies;
+	for (ATTDBattleEnemyActor* Enemy : EnemySnapshot)
+	{
+		if (!IsValid(Enemy) || !Enemy->IsAlive())
+		{
+			continue;
+		}
+
+		if (FVector::DistSquared2D(Origin, Enemy->GetActorLocation()) > RadiusSquared)
+		{
+			continue;
+		}
+
+		Enemy->ApplyDamage(Damage, DamageSource);
+		if (Enemy->IsAlive())
+		{
+			Enemy->ApplyStatusEffects(StatusEffects);
+		}
+	}
 }
 
 const FTTDBuildingDefinition* UTTDBattleWorldSubsystem::FindBuildingDefinition(const FName BuildingId) const
@@ -1173,6 +1315,18 @@ FTTDBattleBuildingRuntimeStats UTTDBattleWorldSubsystem::ApplyUpgradeModifiers(F
 		case ETTDBattleAttribute::MoveSpeed:
 			ApplyModifier(RuntimeStats.MoveSpeed, Modifier);
 			break;
+		case ETTDBattleAttribute::AreaDamageRadius:
+			ApplyModifier(RuntimeStats.AreaDamageRadius, Modifier);
+			break;
+		case ETTDBattleAttribute::SelfHealPerSecond:
+			ApplyModifier(RuntimeStats.SelfHealPerSecond, Modifier);
+			break;
+		case ETTDBattleAttribute::AttractionRange:
+			ApplyModifier(RuntimeStats.AttractionRange, Modifier);
+			break;
+		case ETTDBattleAttribute::TrapTriggerDelay:
+			ApplyModifier(RuntimeStats.TrapTriggerDelay, Modifier);
+			break;
 		default:
 			break;
 		}
@@ -1187,6 +1341,7 @@ void UTTDBattleWorldSubsystem::LoadDefinitionsFromSettings()
 	LevelDefinitions.Reset();
 	WaveDefinitions.Reset();
 	EnemyDefinitions.Reset();
+	FriendlyUnitDefinitions.Reset();
 	BuildingDefinitions.Reset();
 	ToyBoxRewardDefinitions.Reset();
 	HeightEffectDefinitions.Reset();
@@ -1227,6 +1382,17 @@ void UTTDBattleWorldSubsystem::LoadDefinitionsFromSettings()
 			if (Row.EnemyId.IsNone())
 			{
 				Row.EnemyId = RowName;
+			}
+		});
+
+	LoadRowsIntoMap<FTTDFriendlyUnitDefinition>(
+		Settings->GetDataTableForTag(TAG_TTD_DataTable_Battle_FriendlyUnits),
+		FriendlyUnitDefinitions,
+		[](FTTDFriendlyUnitDefinition& Row, const FName RowName)
+		{
+			if (Row.FriendlyUnitId.IsNone())
+			{
+				Row.FriendlyUnitId = RowName;
 			}
 		});
 
@@ -1335,7 +1501,8 @@ bool UTTDBattleWorldSubsystem::ValidateBattleStart(const FName LevelId, FText& O
 	}
 
 	return ValidateLevelDefinition(LevelId, *LevelDefinition, OutFailureReason)
-		&& ValidateProjectileBuildingDefinitions(OutFailureReason);
+		&& ValidateProjectileBuildingDefinitions(OutFailureReason)
+		&& ValidateFriendlyUnitBuildingDefinitions(OutFailureReason);
 }
 
 bool UTTDBattleWorldSubsystem::ValidateLevelDefinition(const FName LevelId, const FTTDBattleLevelDefinition& LevelDefinition, FText& OutFailureReason) const
@@ -1443,6 +1610,43 @@ bool UTTDBattleWorldSubsystem::ValidateProjectileBuildingDefinitions(FText& OutF
 	return true;
 }
 
+bool UTTDBattleWorldSubsystem::ValidateFriendlyUnitBuildingDefinitions(FText& OutFailureReason) const
+{
+	for (const TPair<FName, FTTDBuildingDefinition>& Pair : BuildingDefinitions)
+	{
+		const FTTDBuildingDefinition& BuildingDefinition = Pair.Value;
+		if (BuildingDefinition.AttackMode != ETTDBuildingAttackMode::SpawnFriendlyUnit)
+		{
+			continue;
+		}
+
+		if (BuildingDefinition.SpawnedFriendlyUnitId.IsNone())
+		{
+			OutFailureReason = FText::Format(BattleText(TEXT("建筑 {0} 未配置生成的友方单位。")), FText::FromName(BuildingDefinition.BuildingId));
+			return false;
+		}
+
+		const FTTDFriendlyUnitDefinition* FriendlyUnitDefinition = FriendlyUnitDefinitions.Find(BuildingDefinition.SpawnedFriendlyUnitId);
+		if (!FriendlyUnitDefinition)
+		{
+			OutFailureReason = FText::Format(
+				BattleText(TEXT("建筑 {0} 引用了未配置的友方单位 {1}。")),
+				FText::FromName(BuildingDefinition.BuildingId),
+				FText::FromName(BuildingDefinition.SpawnedFriendlyUnitId));
+			return false;
+		}
+
+		UClass* FriendlyUnitClass = ResolveFriendlyUnitClass(*FriendlyUnitDefinition);
+		if (!IsPoolableActorClass(FriendlyUnitClass, ATTDBattleFriendlyUnitActor::StaticClass()))
+		{
+			OutFailureReason = FText::Format(BattleText(TEXT("友方单位 {0} 的类必须继承 ATTDBattleFriendlyUnitActor 并实现池化接口。")), FText::FromName(FriendlyUnitDefinition->FriendlyUnitId));
+			return false;
+		}
+	}
+
+	return true;
+}
+
 bool UTTDBattleWorldSubsystem::HasSpawnPointForGroup(const FName SpawnGroup) const
 {
 	for (const ATTDBattleSpawnPointActor* SpawnPoint : SpawnPoints)
@@ -1471,6 +1675,12 @@ UClass* UTTDBattleWorldSubsystem::ResolveEnemyClass(const FTTDEnemyDefinition& E
 	return EnemyClass ? EnemyClass : ATTDBattleEnemyActor::StaticClass();
 }
 
+UClass* UTTDBattleWorldSubsystem::ResolveFriendlyUnitClass(const FTTDFriendlyUnitDefinition& FriendlyUnitDefinition) const
+{
+	UClass* FriendlyUnitClass = FriendlyUnitDefinition.UnitClass.LoadSynchronous();
+	return FriendlyUnitClass ? FriendlyUnitClass : ATTDBattleFriendlyUnitActor::StaticClass();
+}
+
 void UTTDBattleWorldSubsystem::EnterConfigurationError(const FText& FailureReason)
 {
 	FrozenProgress = GetProgress();
@@ -1490,6 +1700,23 @@ void UTTDBattleWorldSubsystem::ReleaseActiveEnemies()
 	}
 
 	ActiveEnemies.Reset();
+}
+
+void UTTDBattleWorldSubsystem::ReleaseActiveFriendlyUnits()
+{
+	for (int32 Index = ActiveFriendlyUnits.Num() - 1; Index >= 0; --Index)
+	{
+		ATTDBattleFriendlyUnitActor* FriendlyUnit = ActiveFriendlyUnits[Index];
+		if (!FriendlyUnit)
+		{
+			continue;
+		}
+
+		UnregisterBattleTarget(FriendlyUnit);
+		ReleaseBattleActor(FriendlyUnit);
+	}
+
+	ActiveFriendlyUnits.Reset();
 }
 
 void UTTDBattleWorldSubsystem::ReleaseActiveBuildings()
@@ -1531,6 +1758,27 @@ void UTTDBattleWorldSubsystem::ReleaseActiveProjectiles()
 	ActiveProjectiles.Reset();
 }
 
+void UTTDBattleWorldSubsystem::ReleaseFriendlyUnitsForOwner(const ATTDBattleBuildingActor* OwningBuilding)
+{
+	if (!OwningBuilding)
+	{
+		return;
+	}
+
+	for (int32 Index = ActiveFriendlyUnits.Num() - 1; Index >= 0; --Index)
+	{
+		ATTDBattleFriendlyUnitActor* FriendlyUnit = ActiveFriendlyUnits[Index];
+		if (!FriendlyUnit || FriendlyUnit->GetOwningBuilding() != OwningBuilding)
+		{
+			continue;
+		}
+
+		ActiveFriendlyUnits.RemoveAtSwap(Index);
+		UnregisterBattleTarget(FriendlyUnit);
+		ReleaseBattleActor(FriendlyUnit);
+	}
+}
+
 void UTTDBattleWorldSubsystem::ReleaseBattleActor(AActor* Actor) const
 {
 	if (!IsValid(Actor))
@@ -1552,6 +1800,7 @@ void UTTDBattleWorldSubsystem::CleanupBattle()
 {
 	ReleaseActiveProjectiles();
 	ReleaseActiveEnemies();
+	ReleaseActiveFriendlyUnits();
 	ReleaseActiveBuildings();
 
 	if (IsValid(Cast<AActor>(CastleActor)))
@@ -2046,6 +2295,10 @@ void UTTDBattleWorldSubsystem::NormalizeRuntimeStats(FTTDBattleBuildingRuntimeSt
 	RuntimeStats.AttackInterval = FMath::Max(0.01f, RuntimeStats.AttackInterval);
 	RuntimeStats.ProjectileSpeed = FMath::Max(1.0f, RuntimeStats.ProjectileSpeed);
 	RuntimeStats.MoveSpeed = FMath::Max(0.0f, RuntimeStats.MoveSpeed);
+	RuntimeStats.AreaDamageRadius = FMath::Max(0.0f, RuntimeStats.AreaDamageRadius);
+	RuntimeStats.SelfHealPerSecond = FMath::Max(0.0f, RuntimeStats.SelfHealPerSecond);
+	RuntimeStats.AttractionRange = FMath::Max(0.0f, RuntimeStats.AttractionRange);
+	RuntimeStats.TrapTriggerDelay = FMath::Max(0.0f, RuntimeStats.TrapTriggerDelay);
 }
 
 void UTTDBattleWorldSubsystem::BroadcastStateChanged() const

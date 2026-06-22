@@ -1,5 +1,6 @@
 #include "Battle/TTDBattleEnemyActor.h"
 
+#include "Battle/TTDBattleBuildingActor.h"
 #include "Battle/TTDBattleTargetInterface.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -41,6 +42,12 @@ void ATTDBattleEnemyActor::Tick(const float DeltaSeconds)
 		return;
 	}
 
+	TickStatusEffects(DeltaSeconds);
+	if (StunRemainingSeconds > 0.0f)
+	{
+		return;
+	}
+
 	if (UTTDBattleWorldSubsystem* BattleSubsystem = GetWorld() ? GetWorld()->GetSubsystem<UTTDBattleWorldSubsystem>() : nullptr)
 	{
 		MoveAndAttack(DeltaSeconds, *BattleSubsystem);
@@ -59,7 +66,12 @@ void ATTDBattleEnemyActor::InitializeEnemy(const FTTDEnemyDefinition& Definition
 	ProgressWeight = FMath::Max(0.0f, Definition.ProgressWeight);
 	CurrencyDrop = FMath::Max(0, Definition.CurrencyDrop);
 	CurrencyDropChance = FMath::Clamp(Definition.CurrencyDropChance, 0.0f, 1.0f);
+	TargetBuildingAttackIntervalMultiplier = FMath::Max(0.01f, Definition.TargetBuildingAttackIntervalMultiplier);
+	TargetBuildingAttackIntervalDebuffSeconds = FMath::Max(0.0f, Definition.TargetBuildingAttackIntervalDebuffSeconds);
 	AttackAccumulator = 0.0f;
+	SlowRemainingSeconds = 0.0f;
+	SlowMoveSpeedMultiplier = 1.0f;
+	StunRemainingSeconds = 0.0f;
 	ApplyVisualMaterial();
 }
 
@@ -80,6 +92,31 @@ void ATTDBattleEnemyActor::ApplyDamage(const float Damage, UObject* DamageSource
 	}
 }
 
+void ATTDBattleEnemyActor::ApplyStatusEffects(const TArray<FTTDBattleStatusEffect>& StatusEffects)
+{
+	for (const FTTDBattleStatusEffect& StatusEffect : StatusEffects)
+	{
+		const float DurationSeconds = FMath::Max(0.0f, StatusEffect.DurationSeconds);
+		if (DurationSeconds <= 0.0f)
+		{
+			continue;
+		}
+
+		switch (StatusEffect.EffectType)
+		{
+		case ETTDBattleStatusEffectType::Slow:
+			SlowRemainingSeconds = FMath::Max(SlowRemainingSeconds, DurationSeconds);
+			SlowMoveSpeedMultiplier = FMath::Min(SlowMoveSpeedMultiplier, FMath::Clamp(StatusEffect.Magnitude, 0.0f, 1.0f));
+			break;
+		case ETTDBattleStatusEffectType::Stun:
+			StunRemainingSeconds = FMath::Max(StunRemainingSeconds, DurationSeconds);
+			break;
+		default:
+			break;
+		}
+	}
+}
+
 void ATTDBattleEnemyActor::OnPoolCreated_Implementation(UObject* PoolOwner)
 {
 	SetActorTickEnabled(false);
@@ -96,6 +133,31 @@ void ATTDBattleEnemyActor::OnReleaseToPool_Implementation()
 {
 	SetActorTickEnabled(false);
 	CurrentHealth = 0.0f;
+	SlowRemainingSeconds = 0.0f;
+	SlowMoveSpeedMultiplier = 1.0f;
+	StunRemainingSeconds = 0.0f;
+}
+
+void ATTDBattleEnemyActor::TickStatusEffects(const float DeltaSeconds)
+{
+	if (DeltaSeconds <= 0.0f)
+	{
+		return;
+	}
+
+	if (SlowRemainingSeconds > 0.0f)
+	{
+		SlowRemainingSeconds = FMath::Max(0.0f, SlowRemainingSeconds - DeltaSeconds);
+		if (SlowRemainingSeconds <= 0.0f)
+		{
+			SlowMoveSpeedMultiplier = 1.0f;
+		}
+	}
+
+	if (StunRemainingSeconds > 0.0f)
+	{
+		StunRemainingSeconds = FMath::Max(0.0f, StunRemainingSeconds - DeltaSeconds);
+	}
 }
 
 void ATTDBattleEnemyActor::MoveAndAttack(const float DeltaSeconds, UTTDBattleWorldSubsystem& BattleSubsystem)
@@ -116,7 +178,7 @@ void ATTDBattleEnemyActor::MoveAndAttack(const float DeltaSeconds, UTTDBattleWor
 	if (Distance > AttackRange)
 	{
 		const FVector Direction = ToTarget.GetSafeNormal2D();
-		AddActorWorldOffset(Direction * MoveSpeed * DeltaSeconds, true);
+		AddActorWorldOffset(Direction * MoveSpeed * SlowMoveSpeedMultiplier * DeltaSeconds, true);
 		return;
 	}
 
@@ -131,6 +193,14 @@ void ATTDBattleEnemyActor::MoveAndAttack(const float DeltaSeconds, UTTDBattleWor
 		else
 		{
 			ITTDBattleTargetInterface::Execute_ApplyBattleDamage(TargetObject, AttackDamage, this);
+		}
+
+		if (TargetBuildingAttackIntervalDebuffSeconds > 0.0f && !FMath::IsNearlyEqual(TargetBuildingAttackIntervalMultiplier, 1.0f))
+		{
+			if (ATTDBattleBuildingActor* BuildingTarget = Cast<ATTDBattleBuildingActor>(TargetObject))
+			{
+				BuildingTarget->ApplyAttackIntervalDebuff(TargetBuildingAttackIntervalMultiplier, TargetBuildingAttackIntervalDebuffSeconds);
+			}
 		}
 	}
 }

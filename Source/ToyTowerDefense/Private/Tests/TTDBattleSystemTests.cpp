@@ -4,6 +4,7 @@
 #include "Battle/TTDBattleBuildingActor.h"
 #include "Battle/TTDBattleCastleActor.h"
 #include "Battle/TTDBattleEnemyActor.h"
+#include "Battle/TTDBattleFriendlyUnitActor.h"
 #include "Battle/TTDBattleProjectileActor.h"
 #include "Battle/TTDBattleSpawnPointActor.h"
 #include "Battle/TTDBattleTargetInterface.h"
@@ -34,6 +35,7 @@ namespace
 		UDataTable* LevelTable,
 		UDataTable* WaveTable,
 		UDataTable* EnemyTable,
+		UDataTable* FriendlyUnitTable,
 		UDataTable* BuildingTable,
 		UDataTable* ToyBoxRewardTable,
 		UDataTable* HeightEffectTable)
@@ -81,6 +83,19 @@ namespace
 		Enemy.ProgressWeight = 2.0f;
 		Enemy.CurrencyDrop = 3;
 		EnemyTable->AddRow(TEXT("BasicEnemy"), Enemy);
+
+		FTTDFriendlyUnitDefinition SoldierUnit;
+		SoldierUnit.FriendlyUnitId = TEXT("ToySoldier");
+		SoldierUnit.DisplayName = FText::FromString(TEXT("玩具士兵"));
+		SoldierUnit.UnitClass = ATTDBattleFriendlyUnitActor::StaticClass();
+		SoldierUnit.MaxHealth = 20.0f;
+		SoldierUnit.MoveSpeed = 220.0f;
+		SoldierUnit.AttackDamage = 4.0f;
+		SoldierUnit.AttackRange = 90.0f;
+		SoldierUnit.AttackInterval = 0.1f;
+		SoldierUnit.AggroRange = 800.0f;
+		SoldierUnit.LeashRange = 900.0f;
+		FriendlyUnitTable->AddRow(TEXT("ToySoldier"), SoldierUnit);
 
 		FTTDBuildingDefinition BasicTower;
 		BasicTower.BuildingId = TEXT("BasicTower");
@@ -144,7 +159,11 @@ namespace
 			{ ETTDBattleAttribute::AttackDamage, ETTDAttributeModifierOp::Add, 5.0f },
 			{ ETTDBattleAttribute::AttackRange, ETTDAttributeModifierOp::Multiply, 2.0f },
 			{ ETTDBattleAttribute::AttackInterval, ETTDAttributeModifierOp::Override, 0.25f },
-			{ ETTDBattleAttribute::MoveSpeed, ETTDAttributeModifierOp::Override, 12.0f }
+			{ ETTDBattleAttribute::MoveSpeed, ETTDAttributeModifierOp::Override, 12.0f },
+			{ ETTDBattleAttribute::AreaDamageRadius, ETTDAttributeModifierOp::Override, 75.0f },
+			{ ETTDBattleAttribute::SelfHealPerSecond, ETTDAttributeModifierOp::Override, 2.0f },
+			{ ETTDBattleAttribute::AttractionRange, ETTDAttributeModifierOp::Override, 300.0f },
+			{ ETTDBattleAttribute::TrapTriggerDelay, ETTDAttributeModifierOp::Override, 0.1f }
 		};
 		HeightEffectTable->AddRow(TEXT("HighGround"), HeightEffect);
 	}
@@ -154,6 +173,7 @@ namespace
 		UDataTable* LevelTable,
 		UDataTable* WaveTable,
 		UDataTable* EnemyTable,
+		UDataTable* FriendlyUnitTable,
 		UDataTable* BuildingTable,
 		UDataTable* ToyBoxRewardTable,
 		UDataTable* HeightEffectTable)
@@ -161,6 +181,7 @@ namespace
 		Settings->GameplayTagDataTables.Add(TAG_TTD_DataTable_Battle_Levels, LevelTable);
 		Settings->GameplayTagDataTables.Add(TAG_TTD_DataTable_Battle_Waves, WaveTable);
 		Settings->GameplayTagDataTables.Add(TAG_TTD_DataTable_Battle_Enemies, EnemyTable);
+		Settings->GameplayTagDataTables.Add(TAG_TTD_DataTable_Battle_FriendlyUnits, FriendlyUnitTable);
 		Settings->GameplayTagDataTables.Add(TAG_TTD_DataTable_Battle_Buildings, BuildingTable);
 		Settings->GameplayTagDataTables.Add(TAG_TTD_DataTable_Battle_ToyBoxRewards, ToyBoxRewardTable);
 		Settings->GameplayTagDataTables.Add(TAG_TTD_DataTable_Battle_HeightEffects, HeightEffectTable);
@@ -188,6 +209,7 @@ namespace
 		TStrongObjectPtr<UDataTable> LevelTable;
 		TStrongObjectPtr<UDataTable> WaveTable;
 		TStrongObjectPtr<UDataTable> EnemyTable;
+		TStrongObjectPtr<UDataTable> FriendlyUnitTable;
 		TStrongObjectPtr<UDataTable> BuildingTable;
 		TStrongObjectPtr<UDataTable> ToyBoxRewardTable;
 		TStrongObjectPtr<UDataTable> HeightEffectTable;
@@ -196,6 +218,7 @@ namespace
 			: LevelTable(CreateBattleTestDataTable(FTTDBattleLevelDefinition::StaticStruct()))
 			, WaveTable(CreateBattleTestDataTable(FTTDWaveDefinition::StaticStruct()))
 			, EnemyTable(CreateBattleTestDataTable(FTTDEnemyDefinition::StaticStruct()))
+			, FriendlyUnitTable(CreateBattleTestDataTable(FTTDFriendlyUnitDefinition::StaticStruct()))
 			, BuildingTable(CreateBattleTestDataTable(FTTDBuildingDefinition::StaticStruct()))
 			, ToyBoxRewardTable(CreateBattleTestDataTable(FTTDToyBoxRewardDefinition::StaticStruct()))
 			, HeightEffectTable(CreateBattleTestDataTable(FTTDBattleHeightEffectDefinition::StaticStruct()))
@@ -204,12 +227,12 @@ namespace
 
 		void AddDefaultRows() const
 		{
-			AddBattleRows(LevelTable.Get(), WaveTable.Get(), EnemyTable.Get(), BuildingTable.Get(), ToyBoxRewardTable.Get(), HeightEffectTable.Get());
+			AddBattleRows(LevelTable.Get(), WaveTable.Get(), EnemyTable.Get(), FriendlyUnitTable.Get(), BuildingTable.Get(), ToyBoxRewardTable.Get(), HeightEffectTable.Get());
 		}
 
 		void Configure(UTTDDeveloperSettings* Settings) const
 		{
-			ConfigureBattleTables(Settings, LevelTable.Get(), WaveTable.Get(), EnemyTable.Get(), BuildingTable.Get(), ToyBoxRewardTable.Get(), HeightEffectTable.Get());
+			ConfigureBattleTables(Settings, LevelTable.Get(), WaveTable.Get(), EnemyTable.Get(), FriendlyUnitTable.Get(), BuildingTable.Get(), ToyBoxRewardTable.Get(), HeightEffectTable.Get());
 		}
 	};
 
@@ -627,6 +650,106 @@ bool FTTDBattleSystemTests::RunTest(const FString& Parameters)
 		ResetSettingsForBattleTest(Settings);
 		FTTDBattleTestTables Tables;
 		Tables.AddDefaultRows();
+		if (FTTDBattleLevelDefinition* Level = Tables.LevelTable->FindRow<FTTDBattleLevelDefinition>(TEXT("TestLevel"), TEXT("FriendlyUnitSpawner")))
+		{
+			Level->PreparationDurationSeconds = 0.0f;
+			Level->StartingDiagramIds.Add(TEXT("SoldierTower"));
+			Level->StartingParts = { FTTDNameStack(TEXT("Gear"), 5) };
+		}
+		if (FTTDWaveDefinition* Wave = Tables.WaveTable->FindRow<FTTDWaveDefinition>(TEXT("WaveA"), TEXT("FriendlyUnitSpawner")))
+		{
+			Wave->DelayBeforeWave = 0.0f;
+			Wave->WaveDurationSeconds = 0.01f;
+			if (!Wave->EnemyEntries.IsEmpty())
+			{
+				Wave->EnemyEntries[0].Count = 1;
+				Wave->EnemyEntries[0].SpawnInterval = 0.01f;
+			}
+		}
+		if (FTTDFriendlyUnitDefinition* SoldierUnit = Tables.FriendlyUnitTable->FindRow<FTTDFriendlyUnitDefinition>(TEXT("ToySoldier"), TEXT("FriendlyUnitSpawner")))
+		{
+			SoldierUnit->MoveSpeed = 1000.0f;
+			SoldierUnit->AttackDamage = 999.0f;
+			SoldierUnit->AttackInterval = 0.01f;
+			SoldierUnit->AggroRange = 1000.0f;
+			SoldierUnit->LeashRange = 1200.0f;
+		}
+
+		FTTDBuildingDefinition SoldierTower;
+		SoldierTower.BuildingId = TEXT("SoldierTower");
+		SoldierTower.DisplayName = FText::FromString(TEXT("士兵塔"));
+		SoldierTower.RequiredDiagramId = TEXT("SoldierTower");
+		SoldierTower.BuildingClass = ATTDBattleBuildingActor::StaticClass();
+		SoldierTower.AttackMode = ETTDBuildingAttackMode::SpawnFriendlyUnit;
+		SoldierTower.BaseStats.MaxHealth = 60.0f;
+		SoldierTower.BaseStats.AttackInterval = 0.01f;
+		SoldierTower.SpawnedFriendlyUnitId = TEXT("ToySoldier");
+		SoldierTower.MaxSpawnedFriendlyUnits = 1;
+		SoldierTower.FriendlyUnitSpawnRadius = 0.0f;
+		Tables.BuildingTable->AddRow(TEXT("SoldierTower"), SoldierTower);
+		Tables.Configure(Settings);
+
+		UWorld* FriendlyUnitWorld = CreateBattleTestWorld();
+		if (TestNotNull(TEXT("friendly unit spawner world is created"), FriendlyUnitWorld))
+		{
+			ATTDBattleSpawnPointActor* SpawnPoint = nullptr;
+			ATTDBuildSlotActor* Slot = nullptr;
+			SpawnRequiredBattleActors(FriendlyUnitWorld, SpawnPoint, Slot);
+
+			UTTDBattleWorldSubsystem* BattleSubsystem = FriendlyUnitWorld->GetSubsystem<UTTDBattleWorldSubsystem>();
+			TestNotNull(TEXT("friendly unit battle subsystem is available"), BattleSubsystem);
+			if (BattleSubsystem && Slot)
+			{
+				FText FailureReason;
+				TestTrue(TEXT("friendly unit battle starts"), BattleSubsystem->StartDefaultBattle(FailureReason));
+				TestTrue(TEXT("soldier tower can be built"), BattleSubsystem->TryBuildOnSlot(TEXT("SoldierTower"), Slot, FailureReason));
+
+				ATTDBattleBuildingActor* SoldierBuilding = Cast<ATTDBattleBuildingActor>(Slot->GetOccupyingBuilding());
+				TestNotNull(TEXT("soldier tower building exists"), SoldierBuilding);
+				if (SoldierBuilding)
+				{
+					SoldierBuilding->Tick(0.02f);
+					TestEqual(TEXT("soldier tower spawns one friendly unit"), BattleSubsystem->CountActiveFriendlyUnitsForOwner(SoldierBuilding), 1);
+				}
+
+				BattleSubsystem->Tick(0.02f);
+				ATTDBattleEnemyActor* Enemy = BattleSubsystem->FindNearestEnemy(FVector::ZeroVector, 10000.0f);
+				TestNotNull(TEXT("friendly unit test enemy spawned"), Enemy);
+
+				ATTDBattleFriendlyUnitActor* SoldierUnit = nullptr;
+				for (TActorIterator<ATTDBattleFriendlyUnitActor> It(FriendlyUnitWorld); It; ++It)
+				{
+					if (It->IsActorTickEnabled())
+					{
+						SoldierUnit = *It;
+						break;
+					}
+				}
+
+				TestNotNull(TEXT("spawned friendly unit actor exists"), SoldierUnit);
+				for (int32 TickIndex = 0; TickIndex < 8 && Enemy && Enemy->IsAlive(); ++TickIndex)
+				{
+					if (SoldierUnit)
+					{
+						SoldierUnit->Tick(0.1f);
+					}
+				}
+
+				TestEqual(TEXT("friendly soldier kills the spawned enemy and completes battle"), BattleSubsystem->GetBattleState(), ETTDBattleState::Victory);
+				if (SoldierBuilding)
+				{
+					TestEqual(TEXT("battle end releases friendly units"), BattleSubsystem->CountActiveFriendlyUnitsForOwner(SoldierBuilding), 0);
+				}
+			}
+
+			DestroyBattleTestWorld(FriendlyUnitWorld);
+		}
+	}
+
+	{
+		ResetSettingsForBattleTest(Settings);
+		FTTDBattleTestTables Tables;
+		Tables.AddDefaultRows();
 		Tables.Configure(Settings);
 
 		UWorld* LoadoutWorld = CreateBattleTestWorld();
@@ -975,6 +1098,127 @@ bool FTTDBattleSystemTests::RunTest(const FString& Parameters)
 		}
 	}
 
+	{
+		ResetSettingsForBattleTest(Settings);
+		FTTDBattleTestTables Tables;
+		Tables.AddDefaultRows();
+		if (FTTDBattleLevelDefinition* Level = Tables.LevelTable->FindRow<FTTDBattleLevelDefinition>(TEXT("TestLevel"), TEXT("TrapAreaDamage")))
+		{
+			Level->PreparationDurationSeconds = 0.0f;
+			Level->StartingParts = { FTTDNameStack(TEXT("Gear"), 5) };
+		}
+		if (FTTDWaveDefinition* Wave = Tables.WaveTable->FindRow<FTTDWaveDefinition>(TEXT("WaveA"), TEXT("TrapAreaDamage")))
+		{
+			Wave->DelayBeforeWave = 0.0f;
+			Wave->WaveDurationSeconds = 0.05f;
+			if (!Wave->EnemyEntries.IsEmpty())
+			{
+				Wave->EnemyEntries[0].Count = 2;
+				Wave->EnemyEntries[0].SpawnInterval = 0.01f;
+			}
+		}
+		FTTDBuildingDefinition TrapTower;
+		TrapTower.BuildingId = TEXT("TrapTower");
+		TrapTower.DisplayName = FText::FromString(TEXT("陷阱塔"));
+		TrapTower.RequiredDiagramId = TEXT("BasicTower");
+		TrapTower.BuildingClass = ATTDBattleBuildingActor::StaticClass();
+		TrapTower.AttackMode = ETTDBuildingAttackMode::Trap;
+		TrapTower.BaseStats.AttackDamage = 10.0f;
+		TrapTower.BaseStats.AttackRange = 700.0f;
+		TrapTower.BaseStats.AttackInterval = 0.5f;
+		TrapTower.BaseStats.AreaDamageRadius = 700.0f;
+		TrapTower.BaseStats.TrapTriggerDelay = 0.02f;
+		TrapTower.AttackStatusEffects = { { ETTDBattleStatusEffectType::Stun, 0.25f, 0.0f } };
+		Tables.BuildingTable->AddRow(TEXT("TrapTower"), TrapTower);
+		Tables.Configure(Settings);
+
+		UWorld* TrapWorld = CreateBattleTestWorld();
+		if (TestNotNull(TEXT("trap area damage world is created"), TrapWorld))
+		{
+			ATTDBattleSpawnPointActor* SpawnPoint = nullptr;
+			ATTDBuildSlotActor* Slot = nullptr;
+			SpawnRequiredBattleActors(TrapWorld, SpawnPoint, Slot);
+
+			UTTDBattleWorldSubsystem* BattleSubsystem = TrapWorld->GetSubsystem<UTTDBattleWorldSubsystem>();
+			TestNotNull(TEXT("trap battle subsystem is available"), BattleSubsystem);
+			if (BattleSubsystem && Slot)
+			{
+				FText FailureReason;
+				TestTrue(TEXT("trap battle starts"), BattleSubsystem->StartDefaultBattle(FailureReason));
+				TestTrue(TEXT("trap tower can be built"), BattleSubsystem->TryBuildOnSlot(TEXT("TrapTower"), Slot, FailureReason));
+				ATTDBattleBuildingActor* TrapBuilding = Cast<ATTDBattleBuildingActor>(Slot->GetOccupyingBuilding());
+				TestNotNull(TEXT("trap building exists"), TrapBuilding);
+
+				BattleSubsystem->Tick(0.03f);
+				TestNotNull(TEXT("trap test enemy spawned"), BattleSubsystem->FindNearestEnemy(FVector::ZeroVector, 10000.0f));
+				if (TrapBuilding)
+				{
+					TrapBuilding->Tick(0.03f);
+				}
+				BattleSubsystem->Tick(0.03f);
+
+				TestEqual(TEXT("trap area damage kills all spawned enemies and completes battle"), BattleSubsystem->GetBattleState(), ETTDBattleState::Victory);
+				TestEqual(TEXT("trap area damage grants both enemy drops"), BattleSubsystem->GetCurrency(), 16);
+			}
+
+			DestroyBattleTestWorld(TrapWorld);
+		}
+	}
+
+	{
+		ResetSettingsForBattleTest(Settings);
+		FTTDBattleTestTables Tables;
+		Tables.AddDefaultRows();
+		if (FTTDEnemyDefinition* Enemy = Tables.EnemyTable->FindRow<FTTDEnemyDefinition>(TEXT("BasicEnemy"), TEXT("EnemyAttackIntervalDebuff")))
+		{
+			Enemy->AttackRange = 500.0f;
+			Enemy->AttackInterval = 0.01f;
+			Enemy->TargetBuildingAttackIntervalMultiplier = 2.0f;
+			Enemy->TargetBuildingAttackIntervalDebuffSeconds = 0.25f;
+		}
+		if (FTTDBuildingDefinition* BasicTower = Tables.BuildingTable->FindRow<FTTDBuildingDefinition>(TEXT("BasicTower"), TEXT("EnemyAttackIntervalDebuff")))
+		{
+			BasicTower->PartCosts.Reset();
+		}
+		Tables.Configure(Settings);
+
+		UWorld* DebuffWorld = CreateBattleTestWorld();
+		if (TestNotNull(TEXT("enemy attack interval debuff world is created"), DebuffWorld))
+		{
+			ATTDBattleSpawnPointActor* SpawnPoint = nullptr;
+			ATTDBuildSlotActor* Slot = nullptr;
+			SpawnRequiredBattleActors(DebuffWorld, SpawnPoint, Slot);
+			if (Slot)
+			{
+				Slot->SetActorLocation(FVector(250.0f, 0.0f, 0.0f));
+			}
+
+			UTTDBattleWorldSubsystem* BattleSubsystem = DebuffWorld->GetSubsystem<UTTDBattleWorldSubsystem>();
+			TestNotNull(TEXT("enemy debuff battle subsystem is available"), BattleSubsystem);
+			if (BattleSubsystem && Slot)
+			{
+				FText FailureReason;
+				TestTrue(TEXT("enemy debuff battle starts"), BattleSubsystem->StartDefaultBattle(FailureReason));
+				TestTrue(TEXT("basic tower can be built for enemy debuff test"), BattleSubsystem->TryBuildOnSlot(TEXT("BasicTower"), Slot, FailureReason));
+				ATTDBattleBuildingActor* Building = Cast<ATTDBattleBuildingActor>(Slot->GetOccupyingBuilding());
+				TestNotNull(TEXT("enemy debuff target building exists"), Building);
+
+				BattleSubsystem->Tick(0.31f);
+				ATTDBattleEnemyActor* Enemy = BattleSubsystem->FindNearestEnemy(FVector(300.0f, 0.0f, 0.0f), 10000.0f);
+				TestNotNull(TEXT("enemy debuff test enemy spawned"), Enemy);
+				if (Enemy && Building)
+				{
+					Enemy->Tick(0.02f);
+					TestEqual(TEXT("enemy applies attack interval debuff to building"), Building->GetActiveAttackIntervalMultiplier(), 2.0f);
+					Building->Tick(0.3f);
+					TestEqual(TEXT("attack interval debuff expires"), Building->GetActiveAttackIntervalMultiplier(), 1.0f);
+				}
+			}
+
+			DestroyBattleTestWorld(DebuffWorld);
+		}
+	}
+
 	ResetSettingsForBattleTest(Settings);
 	FTTDBattleTestTables HappyTables;
 	HappyTables.AddDefaultRows();
@@ -1044,6 +1288,10 @@ bool FTTDBattleSystemTests::RunTest(const FString& Parameters)
 		TestEqual(TEXT("height multiply modifier affects range"), Stats.AttackRange, 2000.0f);
 		TestEqual(TEXT("height override modifier affects interval"), Stats.AttackInterval, 0.25f);
 		TestEqual(TEXT("height override modifier affects move speed placeholder"), Stats.MoveSpeed, 12.0f);
+		TestEqual(TEXT("height override modifier affects area damage radius"), Stats.AreaDamageRadius, 75.0f);
+		TestEqual(TEXT("height override modifier affects self heal"), Stats.SelfHealPerSecond, 2.0f);
+		TestEqual(TEXT("height override modifier affects attraction range"), Stats.AttractionRange, 300.0f);
+		TestEqual(TEXT("height override modifier affects trap trigger delay"), Stats.TrapTriggerDelay, 0.1f);
 	}
 
 	TestTrue(TEXT("building without height effect keeps base stats"), BattleSubsystem->TryBuildOnSlot(TEXT("BasicTower"), PlainSlot, FailureReason));

@@ -23,6 +23,7 @@ public:
 
 	void InitializeEnemy(const FTTDEnemyDefinition& Definition);
 	void ApplyDamage(float Damage, UObject* DamageSource);
+	void ApplyStatusEffects(const TArray<FTTDBattleStatusEffect>& StatusEffects);
 
 	UFUNCTION(BlueprintPure, Category = "Toy Tower Defense|Battle")
 	bool IsAlive() const { return CurrentHealth > 0.0f; }
@@ -61,7 +62,13 @@ private:
 	float ProgressWeight = 1.0f;
 	int32 CurrencyDrop = 1;
 	float CurrencyDropChance = 1.0f;
+	float SlowRemainingSeconds = 0.0f;
+	float SlowMoveSpeedMultiplier = 1.0f;
+	float StunRemainingSeconds = 0.0f;
+	float TargetBuildingAttackIntervalMultiplier = 1.0f;
+	float TargetBuildingAttackIntervalDebuffSeconds = 0.0f;
 
+	void TickStatusEffects(float DeltaSeconds);
 	void MoveAndAttack(float DeltaSeconds, UTTDBattleWorldSubsystem& BattleSubsystem);
 	void ApplyVisualMaterial();
 };

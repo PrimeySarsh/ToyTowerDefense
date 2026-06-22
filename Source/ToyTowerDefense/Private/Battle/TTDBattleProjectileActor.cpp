@@ -53,7 +53,18 @@ void ATTDBattleProjectileActor::Tick(const float DeltaSeconds)
 	const FVector ToTarget = TargetActor->GetActorLocation() - GetActorLocation();
 	if (ToTarget.SizeSquared() <= FMath::Square(HitRadius))
 	{
-		TargetActor->ApplyDamage(Damage, DamageSource.Get());
+		if (AreaDamageRadius > 0.0f)
+		{
+			if (UTTDBattleWorldSubsystem* BattleSubsystemForHit = GetWorld() ? GetWorld()->GetSubsystem<UTTDBattleWorldSubsystem>() : nullptr)
+			{
+				BattleSubsystemForHit->ApplyDamageToEnemiesInRadius(TargetActor->GetActorLocation(), Damage, AreaDamageRadius, DamageSource.Get(), StatusEffects);
+			}
+		}
+		else
+		{
+			TargetActor->ApplyDamage(Damage, DamageSource.Get());
+			TargetActor->ApplyStatusEffects(StatusEffects);
+		}
 		ReleaseSelf();
 		return;
 	}
@@ -62,11 +73,20 @@ void ATTDBattleProjectileActor::Tick(const float DeltaSeconds)
 	AddActorWorldOffset(Direction * Speed * DeltaSeconds, true);
 }
 
-void ATTDBattleProjectileActor::InitializeProjectile(ATTDBattleEnemyActor* InTarget, const float InDamage, const float InSpeed, UObject* InDamageSource, const int32 InBattleInstanceId)
+void ATTDBattleProjectileActor::InitializeProjectile(
+	ATTDBattleEnemyActor* InTarget,
+	const float InDamage,
+	const float InSpeed,
+	const float InAreaDamageRadius,
+	const TArray<FTTDBattleStatusEffect>& InStatusEffects,
+	UObject* InDamageSource,
+	const int32 InBattleInstanceId)
 {
 	Target = InTarget;
 	Damage = FMath::Max(0.0f, InDamage);
 	Speed = FMath::Max(1.0f, InSpeed);
+	AreaDamageRadius = FMath::Max(0.0f, InAreaDamageRadius);
+	StatusEffects = InStatusEffects;
 	DamageSource = InDamageSource;
 	BattleInstanceId = InBattleInstanceId;
 	SetActorTickEnabled(true);
@@ -89,7 +109,9 @@ void ATTDBattleProjectileActor::OnReleaseToPool_Implementation()
 	SetActorTickEnabled(false);
 	Target.Reset();
 	DamageSource.Reset();
+	StatusEffects.Reset();
 	Damage = 0.0f;
+	AreaDamageRadius = 0.0f;
 	BattleInstanceId = INDEX_NONE;
 }
 

@@ -31,7 +31,9 @@ UENUM(BlueprintType)
 enum class ETTDBuildingAttackMode : uint8
 {
 	InstantDamage UMETA(DisplayName = "Instant Damage"),
-	Projectile UMETA(DisplayName = "Projectile")
+	Projectile UMETA(DisplayName = "Projectile"),
+	Trap UMETA(DisplayName = "Trap"),
+	SpawnFriendlyUnit UMETA(DisplayName = "Spawn Friendly Unit")
 };
 
 UENUM(BlueprintType)
@@ -42,7 +44,18 @@ enum class ETTDBattleAttribute : uint8
 	AttackInterval UMETA(DisplayName = "Attack Interval"),
 	MaxHealth UMETA(DisplayName = "Max Health"),
 	ProjectileSpeed UMETA(DisplayName = "Projectile Speed"),
-	MoveSpeed UMETA(DisplayName = "Move Speed")
+	MoveSpeed UMETA(DisplayName = "Move Speed"),
+	AreaDamageRadius UMETA(DisplayName = "Area Damage Radius"),
+	SelfHealPerSecond UMETA(DisplayName = "Self Heal Per Second"),
+	AttractionRange UMETA(DisplayName = "Attraction Range"),
+	TrapTriggerDelay UMETA(DisplayName = "Trap Trigger Delay")
+};
+
+UENUM(BlueprintType)
+enum class ETTDBattleStatusEffectType : uint8
+{
+	Slow UMETA(DisplayName = "Slow"),
+	Stun UMETA(DisplayName = "Stun")
 };
 
 UENUM(BlueprintType)
@@ -117,6 +130,21 @@ struct FTTDBattleAttributeModifier
 };
 
 USTRUCT(BlueprintType)
+struct FTTDBattleStatusEffect
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle")
+	ETTDBattleStatusEffectType EffectType = ETTDBattleStatusEffectType::Slow;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle", meta = (ClampMin = "0.0"))
+	float DurationSeconds = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle")
+	float Magnitude = 1.0f;
+};
+
+USTRUCT(BlueprintType)
 struct FTTDBattleHeightEffectDefinition : public FTableRowBase
 {
 	GENERATED_BODY()
@@ -150,6 +178,18 @@ struct FTTDBattleBuildingRuntimeStats
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle", meta = (ClampMin = "0.0"))
 	float MoveSpeed = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle", meta = (ClampMin = "0.0"))
+	float AreaDamageRadius = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle", meta = (ClampMin = "0.0"))
+	float SelfHealPerSecond = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle", meta = (ClampMin = "0.0"))
+	float AttractionRange = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle", meta = (ClampMin = "0.0"))
+	float TrapTriggerDelay = 0.5f;
 };
 
 USTRUCT(BlueprintType)
@@ -165,6 +205,9 @@ struct FTTDBattleBuildingUpgradeOption
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle")
 	TArray<FTTDBattleAttributeModifier> Modifiers;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle")
+	TArray<FTTDBattleStatusEffect> AddedStatusEffects;
 };
 
 USTRUCT(BlueprintType)
@@ -204,6 +247,51 @@ struct FTTDEnemyDefinition : public FTableRowBase
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float CurrencyDropChance = 1.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle", meta = (ClampMin = "0.01"))
+	float TargetBuildingAttackIntervalMultiplier = 1.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle", meta = (ClampMin = "0.0"))
+	float TargetBuildingAttackIntervalDebuffSeconds = 0.0f;
+};
+
+USTRUCT(BlueprintType)
+struct FTTDFriendlyUnitDefinition : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle")
+	FName FriendlyUnitId;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle")
+	FText DisplayName;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle")
+	TSoftClassPtr<AActor> UnitClass;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle", meta = (ClampMin = "1.0"))
+	float MaxHealth = 35.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle", meta = (ClampMin = "0.0"))
+	float MoveSpeed = 180.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle", meta = (ClampMin = "0.0"))
+	float AttackDamage = 4.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle", meta = (ClampMin = "0.0"))
+	float AttackRange = 90.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle", meta = (ClampMin = "0.01"))
+	float AttackInterval = 1.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle", meta = (ClampMin = "0.0"))
+	float AggroRange = 450.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle", meta = (ClampMin = "0.0"))
+	float LeashRange = 700.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle")
+	TArray<FTTDBattleStatusEffect> AttackStatusEffects;
 };
 
 USTRUCT(BlueprintType)
@@ -273,6 +361,18 @@ struct FTTDBuildingDefinition : public FTableRowBase
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle")
 	TArray<FTTDBattleBuildingUpgradeOption> UpgradeOptions;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle")
+	TArray<FTTDBattleStatusEffect> AttackStatusEffects;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle", meta = (EditCondition = "AttackMode == ETTDBuildingAttackMode::SpawnFriendlyUnit"))
+	FName SpawnedFriendlyUnitId;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle", meta = (ClampMin = "1", EditCondition = "AttackMode == ETTDBuildingAttackMode::SpawnFriendlyUnit"))
+	int32 MaxSpawnedFriendlyUnits = 1;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle", meta = (ClampMin = "0.0", EditCondition = "AttackMode == ETTDBuildingAttackMode::SpawnFriendlyUnit"))
+	float FriendlyUnitSpawnRadius = 120.0f;
 };
 
 USTRUCT(BlueprintType)

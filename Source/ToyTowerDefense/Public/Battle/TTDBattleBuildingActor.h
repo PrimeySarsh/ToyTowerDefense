@@ -33,6 +33,8 @@ public:
 	void ApplyRuntimeStats(const FTTDBattleBuildingRuntimeStats& InRuntimeStats);
 	void IncrementLevel();
 	void AddUpgradePartCost(FName PartId, int32 Count);
+	void AddAttackStatusEffects(const TArray<FTTDBattleStatusEffect>& NewStatusEffects);
+	void ApplyAttackIntervalDebuff(float Multiplier, float DurationSeconds);
 
 	UFUNCTION(BlueprintPure, Category = "Toy Tower Defense|Battle")
 	FName GetBuildingId() const { return BuildingId; }
@@ -48,6 +50,12 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Toy Tower Defense|Battle")
 	float GetCurrentHealth() const { return CurrentHealth; }
+
+	UFUNCTION(BlueprintPure, Category = "Toy Tower Defense|Battle")
+	float GetAttractionRange() const { return RuntimeStats.AttractionRange; }
+
+	UFUNCTION(BlueprintPure, Category = "Toy Tower Defense|Battle")
+	float GetActiveAttackIntervalMultiplier() const { return ActiveAttackIntervalMultiplier; }
 
 	UFUNCTION(BlueprintPure, Category = "Toy Tower Defense|Battle")
 	TArray<FTTDNameStack> GetConstructionPartCosts() const { return ConstructionPartCosts; }
@@ -84,15 +92,27 @@ private:
 	ETTDBuildingAttackMode AttackMode = ETTDBuildingAttackMode::InstantDamage;
 	FTTDBattleBuildingRuntimeStats RuntimeStats;
 	TSoftClassPtr<AActor> ProjectileClass;
+	TArray<FTTDBattleStatusEffect> AttackStatusEffects;
+	FName SpawnedFriendlyUnitId;
+	int32 MaxSpawnedFriendlyUnits = 1;
+	float FriendlyUnitSpawnRadius = 120.0f;
 	TArray<FTTDNameStack> ConstructionPartCosts;
 	TArray<FTTDNameStack> UpgradePartCosts;
 	float CurrentHealth = 100.0f;
 	float AttackAccumulator = 0.0f;
+	float TrapOccupancySeconds = 0.0f;
+	float TrapCooldownRemainingSeconds = 0.0f;
+	float ActiveAttackIntervalMultiplier = 1.0f;
+	float AttackIntervalDebuffRemainingSeconds = 0.0f;
 	int32 BuildingLevel = 1;
 
+	void TickRegeneration(float DeltaSeconds);
+	void TickAttackIntervalDebuff(float DeltaSeconds);
 	void TryAttack(float DeltaSeconds);
 	void FireInstantDamage(ATTDBattleEnemyActor* Target);
 	void FireProjectile(ATTDBattleEnemyActor* Target);
+	void TryTriggerTrap(float DeltaSeconds);
+	void TrySpawnFriendlyUnit(float DeltaSeconds);
 	void RefreshVisualState();
 	void ApplyVisualMaterial();
 };

@@ -10,6 +10,7 @@ class ATTDBattleBuildingActor;
 class ATTDBattleBackgroundActor;
 class ATTDBattleCastleActor;
 class ATTDBattleEnemyActor;
+class ATTDBattleFriendlyUnitActor;
 class ATTDBattleProjectileActor;
 class ATTDBattleSpawnPointActor;
 class ATTDBuildSlotActor;
@@ -223,12 +224,21 @@ public:
 	void HandleCastleDestroyed(ATTDBattleCastleActor* DestroyedCastle);
 	void HandleCastleDamaged(ATTDBattleCastleActor* DamagedCastle);
 	void HandleBuildingDestroyed(ATTDBattleBuildingActor* DestroyedBuilding);
+	void HandleFriendlyUnitDestroyed(ATTDBattleFriendlyUnitActor* DestroyedUnit);
 	void HandleEnemyKilled(ATTDBattleEnemyActor* Enemy);
 	void RegisterProjectile(ATTDBattleProjectileActor* Projectile, int32 InBattleInstanceId);
 	void UnregisterProjectile(ATTDBattleProjectileActor* Projectile);
 	bool IsBattleInstanceCurrent(int32 InBattleInstanceId) const;
 	UObject* FindNearestBattleTarget(const FVector& FromLocation) const;
 	ATTDBattleEnemyActor* FindNearestEnemy(const FVector& FromLocation, float MaxRange) const;
+	int32 CountActiveFriendlyUnitsForOwner(const ATTDBattleBuildingActor* OwningBuilding) const;
+	bool SpawnFriendlyUnitForBuilding(ATTDBattleBuildingActor* OwningBuilding, FName FriendlyUnitId, float SpawnRadius);
+	void ApplyDamageToEnemiesInRadius(
+		const FVector& Origin,
+		float Damage,
+		float Radius,
+		UObject* DamageSource,
+		const TArray<FTTDBattleStatusEffect>& StatusEffects);
 
 	const FTTDBuildingDefinition* FindBuildingDefinition(FName BuildingId) const;
 	const FTTDToyBoxRewardDefinition* FindToyBoxDefinition(FName ToyBoxId) const;
@@ -244,6 +254,9 @@ private:
 
 	UPROPERTY(Transient)
 	TMap<FName, FTTDEnemyDefinition> EnemyDefinitions;
+
+	UPROPERTY(Transient)
+	TMap<FName, FTTDFriendlyUnitDefinition> FriendlyUnitDefinitions;
 
 	UPROPERTY(Transient)
 	TMap<FName, FTTDBuildingDefinition> BuildingDefinitions;
@@ -271,6 +284,9 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<ATTDBattleBuildingActor>> ActiveBuildings;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<ATTDBattleFriendlyUnitActor>> ActiveFriendlyUnits;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<ATTDBattleProjectileActor>> ActiveProjectiles;
@@ -325,14 +341,18 @@ private:
 	bool ValidateLevelDefinition(FName LevelId, const FTTDBattleLevelDefinition& LevelDefinition, FText& OutFailureReason) const;
 	bool ValidateEnemyDefinition(FName EnemyId, FText& OutFailureReason) const;
 	bool ValidateProjectileBuildingDefinitions(FText& OutFailureReason) const;
+	bool ValidateFriendlyUnitBuildingDefinitions(FText& OutFailureReason) const;
 	void NormalizeLoadedToyBoxDefinitions();
 	bool HasSpawnPointForGroup(FName SpawnGroup) const;
 	bool IsPoolableActorClass(const UClass* ActorClass, const UClass* RequiredBaseClass) const;
 	UClass* ResolveEnemyClass(const FTTDEnemyDefinition& EnemyDefinition) const;
+	UClass* ResolveFriendlyUnitClass(const FTTDFriendlyUnitDefinition& FriendlyUnitDefinition) const;
 	void EnterConfigurationError(const FText& FailureReason);
 	void ReleaseActiveEnemies();
+	void ReleaseActiveFriendlyUnits();
 	void ReleaseActiveBuildings();
 	void ReleaseActiveProjectiles();
+	void ReleaseFriendlyUnitsForOwner(const ATTDBattleBuildingActor* OwningBuilding);
 	void ReleaseBattleActor(AActor* Actor) const;
 	bool SpawnBackgroundForLevel(const FTTDBattleLevelDefinition& LevelDefinition);
 	bool SpawnCastleForLevel(const FTTDBattleLevelDefinition& LevelDefinition);

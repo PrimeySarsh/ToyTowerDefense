@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "TTDBattleTypes.h"
 #include "TTDPooledObjectInterface.h"
 #include "TTDBattleProjectileActor.generated.h"
 
@@ -20,7 +21,14 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void OnConstruction(const FTransform& Transform) override;
 
-	void InitializeProjectile(ATTDBattleEnemyActor* InTarget, float InDamage, float InSpeed, UObject* InDamageSource, int32 InBattleInstanceId);
+	void InitializeProjectile(
+		ATTDBattleEnemyActor* InTarget,
+		float InDamage,
+		float InSpeed,
+		float InAreaDamageRadius,
+		const TArray<FTTDBattleStatusEffect>& InStatusEffects,
+		UObject* InDamageSource,
+		int32 InBattleInstanceId);
 
 	UFUNCTION(BlueprintPure, Category = "Toy Tower Defense|Battle")
 	int32 GetBattleInstanceId() const { return BattleInstanceId; }
@@ -48,6 +56,8 @@ private:
 	float Damage = 0.0f;
 	float Speed = 900.0f;
 	float HitRadius = 35.0f;
+	float AreaDamageRadius = 0.0f;
+	TArray<FTTDBattleStatusEffect> StatusEffects;
 	int32 BattleInstanceId = INDEX_NONE;
 
 	void ReleaseSelf();
