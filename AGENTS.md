@@ -14,6 +14,8 @@
 - `GameplayTag -> DataTable` 数据表映射结构。
 - Lyra `GameplayMessageRouter` 插件接入，作为项目消息系统。
 - 基于 `UWorldSubsystem` 的全局对象池，按 Class 管理实现池化接口的对象。
+- 单关战前装配、波次战斗、特殊塔/陷阱/友军以及胜利、失败、配置错误结算闭环。
+- UE 5.8 可直接加载的正式 DataTable 映射和 Editor 预编译模块。
 
 详细业务说明见：
 
@@ -42,7 +44,7 @@
 
 玩家流程：
 
-`开始界面 -> 主界面 -> 研究所 -> 图鉴 / 研发`
+`开始界面 -> 主界面 -> 仓库 / 研究所 / 单关选关 -> 战前装配 -> 战斗 -> 结算 -> 返回选关`
 
 核心运行链路：
 
@@ -73,6 +75,13 @@
 | `TTD.DataTable.Research.Diagrams` | `FTTDDiagramDefinition` |
 | `TTD.DataTable.Research.ToyBoxes` | `FTTDToyBoxDefinition` |
 | `TTD.DataTable.ObjectPool.Definitions` | `FTTDObjectPoolDefinition` |
+| `TTD.DataTable.Battle.Levels` | `FTTDBattleLevelDefinition` |
+| `TTD.DataTable.Battle.Waves` | `FTTDWaveDefinition` |
+| `TTD.DataTable.Battle.Enemies` | `FTTDEnemyDefinition` |
+| `TTD.DataTable.Battle.FriendlyUnits` | `FTTDFriendlyUnitDefinition` |
+| `TTD.DataTable.Battle.Buildings` | `FTTDBuildingDefinition` |
+| `TTD.DataTable.Battle.ToyBoxRewards` | `FTTDToyBoxRewardDefinition` |
+| `TTD.DataTable.Battle.HeightEffects` | `FTTDBattleHeightEffectDefinition` |
 
 避免继续把玩法数值、默认 ID、资源路径、UI 文案等写死在 C++ 中。若必须保留 fallback，请清楚标注其用途，并优先让正式运行路径来自配置。
 
@@ -119,13 +128,13 @@
 常用构建命令：
 
 ```powershell
-E:\UE\SourceEngine\Engine\Build\BatchFiles\Build.bat ToyTowerDefenseEditor Win64 Development -Project=E:\Github\ToyTower\ToyTowerDefense\ToyTowerDefense.uproject -WaitMutex -NoHotReloadFromIDE
+E:\soft_UE\UE\UE_5.8\Engine\Build\BatchFiles\Build.bat ToyTowerDefenseEditor Win64 Development -Project=E:\Github\ToyTower\ToyTowerDefense\ToyTowerDefense.uproject -WaitMutex -NoHotReloadFromIDE
 ```
 
 常用自动化测试命令：
 
 ```powershell
-E:\UE\SourceEngine\Engine\Binaries\Win64\UnrealEditor-Cmd.exe E:\Github\ToyTower\ToyTowerDefense\ToyTowerDefense.uproject -unattended -nop4 -nosplash -NullRHI -NoSound -ExecCmds="Automation RunTests ToyTowerDefense; Quit" -TestExit="Automation Test Queue Empty"
+E:\soft_UE\UE\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe E:\Github\ToyTower\ToyTowerDefense\ToyTowerDefense.uproject -unattended -nop4 -nosplash -NullRHI -NoSound -ExecCmds="Automation RunTests ToyTowerDefense; Quit" -TestExit="Automation Test Queue Empty"
 ```
 
 当前测试：
@@ -134,15 +143,16 @@ E:\UE\SourceEngine\Engine\Binaries\Win64\UnrealEditor-Cmd.exe E:\Github\ToyTower
 - `ToyTowerDefense.Settings.DeveloperSettings`
 - `ToyTowerDefense.Messaging.GameplayMessageRouter`
 - `ToyTowerDefense.ObjectPool.WorldSubsystem`
+- `ToyTowerDefense.Research.Subsystem`
+- `ToyTowerDefense.Battle.WorldSubsystem`
+- `ToyTowerDefense.WorldCondition.DataTableSandbox`
 
 ## 已知待推进点
 
-- `DefaultGame.ini` 当前尚未配置实际 DataTable 资产路径。
-- `UTTDResearchSubsystem::SeedDefinitions` 仍有 C++ 内置样例数据 fallback。
-- 自动保存间隔、默认选中玩具盒、UI 刷新间隔、图鉴列数仍待配置化。
 - UI 文案和样式仍主要写在 C++ Widget 中，后续可迁到 StringTable、DataTable 或 Widget Blueprint。
-- 图纸研发、仓库、关卡挑战仍是占位入口。
-- 对象池配置表结构已接入，但项目内容侧还没有实际 DataTable 资产。
+- 试玩版只显示 `DefaultBattleLevelId` 指定的一关，不包含多关卡进度系统。
+- 战斗地图仍有方向光竞争提示和偏高曝光，需要后续在地图资产中整理灯光。
+- 当前不包含 Shipping 安装包、正式图标集、选项系统或结算后的立即重试。
 
 ## 推荐阅读顺序
 
@@ -180,13 +190,14 @@ Battle DataTable tags:
 | `TTD.DataTable.Battle.Levels` | `FTTDBattleLevelDefinition` |
 | `TTD.DataTable.Battle.Waves` | `FTTDWaveDefinition` |
 | `TTD.DataTable.Battle.Enemies` | `FTTDEnemyDefinition` |
+| `TTD.DataTable.Battle.FriendlyUnits` | `FTTDFriendlyUnitDefinition` |
 | `TTD.DataTable.Battle.Buildings` | `FTTDBuildingDefinition` |
 | `TTD.DataTable.Battle.ToyBoxRewards` | `FTTDToyBoxRewardDefinition` |
 | `TTD.DataTable.Battle.HeightEffects` | `FTTDBattleHeightEffectDefinition` |
 
 Battle flow:
 
-`Main Menu -> ShowBattleLevel -> UTTDBattleWorldSubsystem::StartDefaultBattle -> spawn castle -> schedule waves -> spawn enemies -> build on placed slots -> victory/defeat`
+`Main Menu -> level select -> battle loadout -> UTTDBattleWorldSubsystem -> spawn castle -> schedule waves -> spawn enemies -> victory/defeat/configuration error -> level select`
 
 Important behavior:
 

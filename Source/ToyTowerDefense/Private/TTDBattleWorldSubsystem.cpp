@@ -246,6 +246,7 @@ bool UTTDBattleWorldSubsystem::StartBattleInternal(const FName LevelId, const FT
 	ActiveLevelId = LevelId;
 	BattleState = ETTDBattleState::Running;
 	BattlePhase = ETTDBattlePhase::None;
+	ConfigurationErrorReason = FText::GetEmpty();
 	BattleElapsedSeconds = 0.0f;
 	Currency = FMath::Max(0, LevelDefinition->StartingCurrency);
 	BuildingCapacity = FMath::Max(0, LevelDefinition->StartingBuildingCapacity);
@@ -258,7 +259,10 @@ bool UTTDBattleWorldSubsystem::StartBattleInternal(const FName LevelId, const FT
 	RemainingUnspawnedWeight = 0.0f;
 	AliveEnemyWeight = 0.0f;
 	FrozenProgress = 0.0f;
-	VictoryReturnDelaySeconds = FMath::Max(0.0f, LevelDefinition->VictoryReturnDelaySeconds);
+	const UTTDDeveloperSettings* Settings = GetDefault<UTTDDeveloperSettings>();
+	VictoryReturnDelaySeconds = LevelDefinition->VictoryReturnDelaySeconds > 0.0f
+		? LevelDefinition->VictoryReturnDelaySeconds
+		: (Settings ? FMath::Max(0.0f, Settings->BattleVictoryReturnDelaySeconds) : 5.0f);
 	VictoryReturnReadySeconds = 0.0f;
 	CurrentWaveIndex = INDEX_NONE;
 	bUseFrozenProgress = false;
@@ -1685,6 +1689,7 @@ void UTTDBattleWorldSubsystem::EnterConfigurationError(const FText& FailureReaso
 {
 	FrozenProgress = GetProgress();
 	bUseFrozenProgress = true;
+	ConfigurationErrorReason = FailureReason;
 	UE_LOG(LogTTDBattle, Error, TEXT("Battle entered configuration error: %s"), *FailureReason.ToString());
 	EndBattle(ETTDBattleState::ConfigurationError);
 }

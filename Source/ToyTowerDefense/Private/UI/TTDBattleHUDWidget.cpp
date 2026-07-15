@@ -340,13 +340,28 @@ void UTTDBattleHUDWidget::BuildLayout()
 	VictoryOverlaySlot->SetVerticalAlignment(VAlign_Fill);
 
 	UBorder* VictoryCard = MakeBattleHUDPanel(WidgetTree, TTDUIStyle::Paper(), FMargin(30.0f, 24.0f));
+	USizeBox* VictoryCardBounds = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+	VictoryCardBounds->SetWidthOverride(460.0f);
+	VictoryCardBounds->AddChild(VictoryCard);
+	UOverlay* VictoryCenterLayer = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass());
+	UOverlaySlot* VictoryCardSlot = VictoryCenterLayer->AddChildToOverlay(VictoryCardBounds);
+	VictoryCardSlot->SetHorizontalAlignment(HAlign_Center);
+	VictoryCardSlot->SetVerticalAlignment(VAlign_Center);
 	UVerticalBox* VictoryBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	VictoryCard->AddChild(VictoryBox);
-	VictoryBox->AddChildToVerticalBox(MakeBattleHUDText(WidgetTree, FText::FromString(TEXT("胜利")), 38, TTDUIStyle::Ink(), ETextJustify::Center));
+	ResultTitleText = MakeBattleHUDText(WidgetTree, FText::FromString(TEXT("战斗结束")), 38, TTDUIStyle::Ink(), ETextJustify::Center);
+	VictoryBox->AddChildToVerticalBox(ResultTitleText);
 	VictoryText = MakeBattleHUDText(WidgetTree, FText::FromString(TEXT("5 秒后返回选关")), 20, TTDUIStyle::MutedInk(), ETextJustify::Center);
 	UVerticalBoxSlot* VictoryTextSlot = VictoryBox->AddChildToVerticalBox(VictoryText);
 	VictoryTextSlot->SetPadding(FMargin(0.0f, 10.0f, 0.0f, 0.0f));
-	VictoryOverlay->AddChild(VictoryCard);
+
+	FSimpleDelegate ReturnDelegate;
+	ReturnDelegate.BindUObject(this, &UTTDBattleHUDWidget::HandleReturnToLevelSelectClicked);
+	UTTDActionButtonWidget* ReturnButton = WidgetTree->ConstructWidget<UTTDActionButtonWidget>(UTTDActionButtonWidget::StaticClass());
+	ReturnButton->Configure(FText::FromString(TEXT("返回关卡选择")), true, ReturnDelegate, ETTDActionButtonVariant::Primary);
+	UVerticalBoxSlot* ReturnButtonSlot = VictoryBox->AddChildToVerticalBox(ReturnButton);
+	ReturnButtonSlot->SetPadding(FMargin(0.0f, 20.0f, 0.0f, 0.0f));
+	VictoryOverlay->AddChild(VictoryCenterLayer);
 }
 
 void UTTDBattleHUDWidget::BuildActionLists()
@@ -1043,15 +1058,26 @@ void UTTDBattleHUDWidget::RefreshCastleHealthText(const float CurrentHealth, con
 
 void UTTDBattleHUDWidget::RefreshVictoryOverlay(const UTTDBattleWorldSubsystem& BattleSubsystem, const bool bForce)
 {
-	const bool bShowVictoryOverlay = BattleSubsystem.GetBattleState() == ETTDBattleState::Victory
-		&& BattleSubsystem.GetBattlePhase() == ETTDBattlePhase::VictoryDelay;
+	const ETTDBattleState State = BattleSubsystem.GetBattleState();
+	const bool bShowVictoryOverlay = State == ETTDBattleState::Victory
+		|| State == ETTDBattleState::Defeat
+		|| State == ETTDBattleState::ConfigurationError;
 	if (VictoryOverlay && (bForce || bLastVictoryOverlayVisible != bShowVictoryOverlay))
 	{
 		VictoryOverlay->SetVisibility(bShowVictoryOverlay ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 		bLastVictoryOverlayVisible = bShowVictoryOverlay;
 	}
 
-	if (VictoryText && bShowVictoryOverlay)
+	if (ResultTitleText && bShowVictoryOverlay)
+	{
+		ResultTitleText->SetText(State == ETTDBattleState::Victory
+			? FText::FromString(TEXT("胜利"))
+			: (State == ETTDBattleState::Defeat
+				? FText::FromString(TEXT("防线失守"))
+				: FText::FromString(TEXT("配置错误"))));
+	}
+
+	if (VictoryText && State == ETTDBattleState::Victory)
 	{
 		const int32 VictoryRemainingSeconds = FMath::CeilToInt(BattleSubsystem.GetPhaseRemainingSeconds());
 		if (bForce || LastVictoryRemainingSeconds != VictoryRemainingSeconds)
@@ -1061,6 +1087,19 @@ void UTTDBattleHUDWidget::RefreshVictoryOverlay(const UTTDBattleWorldSubsystem& 
 				FText::AsNumber(VictoryRemainingSeconds)));
 			LastVictoryRemainingSeconds = VictoryRemainingSeconds;
 		}
+	}
+	else if (VictoryText && State == ETTDBattleState::Defeat)
+	{
+		VictoryText->SetText(FText::FromString(TEXT("城堡已被摧毁，请返回关卡选择重新整备。")));
+		LastVictoryRemainingSeconds = INDEX_NONE;
+	}
+	else if (VictoryText && State == ETTDBattleState::ConfigurationError)
+	{
+		const FText FailureReason = BattleSubsystem.GetConfigurationErrorReason();
+		VictoryText->SetText(FailureReason.IsEmpty()
+			? FText::FromString(TEXT("战斗配置不完整，请检查 DeveloperSettings 与 DataTable。"))
+			: FailureReason);
+		LastVictoryRemainingSeconds = INDEX_NONE;
 	}
 	else
 	{
@@ -1084,6 +1123,20 @@ void UTTDBattleHUDWidget::HandleBattleStateChanged(FGameplayTag Channel, const F
 {
 	RefreshStateText(Message.State);
 	RefreshTimedTexts(true);
+}
+
+void UTTDBattleHUDWidget::HandleReturnToLevelSelectClicked()
+{
+	if (bReturnedAfterVictory)
+	{
+		return;
+	}
+
+	bReturnedAfterVictory = true;
+	if (ATTDMenuPlayerController* Controller = GetOwningPlayer<ATTDMenuPlayerController>())
+	{
+		Controller->ShowBattleLevelSelect();
+	}
 }
 
 void UTTDBattleHUDWidget::HandleBattlePhaseChanged(FGameplayTag Channel, const FTTDBattlePhaseChangedMessage& Message)

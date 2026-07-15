@@ -149,45 +149,6 @@ namespace
 		}
 	}
 
-	void AddDiagramIfMissing(
-		TArray<FTTDDiagramDefinition>& OutDiagrams,
-		const FName DiagramId,
-		const FText& DisplayName,
-		const FText& Description,
-		TArray<FName> RequiredPartIds,
-		TArray<FTTDNameStack> PartCosts)
-	{
-		if (OutDiagrams.ContainsByPredicate(
-			[DiagramId](const FTTDDiagramDefinition& Diagram)
-			{
-				return Diagram.DiagramId == DiagramId;
-			}))
-		{
-			return;
-		}
-
-		FTTDDiagramDefinition Diagram(DiagramId, DisplayName, Description, MoveTemp(RequiredPartIds));
-		Diagram.PartCosts = MoveTemp(PartCosts);
-		OutDiagrams.Add(Diagram);
-	}
-
-	void EnsureBattleDiagramDefinitions(TArray<FTTDDiagramDefinition>& OutDiagrams)
-	{
-		AddDiagramIfMissing(
-			OutDiagrams,
-			TEXT("BasicTower"),
-			Text(TEXT("基础塔图纸")),
-			Text(TEXT("基础攻击塔图纸，需要齿轮与弹簧搭建。")),
-			{ TEXT("Gear"), TEXT("Spring") },
-			{ FTTDNameStack(TEXT("Gear"), 1), FTTDNameStack(TEXT("Spring"), 1) });
-		AddDiagramIfMissing(
-			OutDiagrams,
-			TEXT("ProjectileTower"),
-			Text(TEXT("弹射塔图纸")),
-			Text(TEXT("投射物塔图纸，需要齿轮与弹簧搭建。")),
-			{ TEXT("Gear"), TEXT("Spring") },
-			{ FTTDNameStack(TEXT("Gear"), 1), FTTDNameStack(TEXT("Spring"), 1) });
-	}
 }
 
 void UTTDResearchSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -229,7 +190,9 @@ void UTTDResearchSubsystem::Tick(const float DeltaTime)
 			BroadcastQueueChanged();
 		}
 
-		if (AutosaveAccumulatorSeconds >= 5.0f)
+		const UTTDDeveloperSettings* Settings = GetDefault<UTTDDeveloperSettings>();
+		const float AutoSaveInterval = Settings ? FMath::Max(0.1f, Settings->ResearchAutoSaveIntervalSeconds) : 5.0f;
+		if (AutosaveAccumulatorSeconds >= AutoSaveInterval)
 		{
 			SaveProgress();
 		}
@@ -628,55 +591,13 @@ void UTTDResearchSubsystem::SeedDefinitions()
 		LoadDefinitionsFromSettings(*Settings);
 	}
 
-	if (Parts.IsEmpty())
+	if (Parts.IsEmpty() || Diagrams.IsEmpty() || ToyBoxes.IsEmpty())
 	{
-		UE_LOG(LogTTDResearch, Warning, TEXT("Research parts DataTable is missing or empty; using C++ fallback sample parts."));
-	Parts = {
-		{ TEXT("Gear"), Text(TEXT("齿轮")), Text(TEXT("基础机械零件，可驱动玩具机关。")) },
-		{ TEXT("Spring"), Text(TEXT("弹簧")), Text(TEXT("为塔防玩具提供弹射和回弹能力。")) },
-		{ TEXT("Battery"), Text(TEXT("电池")), Text(TEXT("提供持续能量的核心零件。")) },
-		{ TEXT("Wheel"), Text(TEXT("车轮")), Text(TEXT("适用于移动或旋转类玩具。")) },
-		{ TEXT("Ribbon"), Text(TEXT("丝带")), Text(TEXT("装饰类零件，可用于提升玩具表现。")) },
-		{ TEXT("Star"), Text(TEXT("星徽")), Text(TEXT("稀有装饰零件，常用于高级图纸。")) },
-		{ TEXT("Dice"), Text(TEXT("骰子")), Text(TEXT("带有随机主题的趣味零件。")) },
-		{ TEXT("Card"), Text(TEXT("纸牌")), Text(TEXT("用于扑克主题玩具的基础材料。")) }
-	};
+		UE_LOG(
+			LogTTDResearch,
+			Error,
+			TEXT("Research definitions are incomplete. Configure non-empty Parts, Diagrams, and ToyBoxes DataTables in TTDDeveloperSettings."));
 	}
-
-	if (Diagrams.IsEmpty())
-	{
-		UE_LOG(LogTTDResearch, Warning, TEXT("Research diagrams DataTable is missing or empty; using C++ fallback sample diagrams."));
-	Diagrams = {
-		{ TEXT("BasicTower"), Text(TEXT("基础塔图纸")), Text(TEXT("基础攻击塔图纸，需要齿轮与弹簧搭建。")), { TEXT("Gear"), TEXT("Spring") } },
-		{ TEXT("ProjectileTower"), Text(TEXT("弹射塔图纸")), Text(TEXT("投射物塔图纸，需要齿轮与弹簧搭建。")), { TEXT("Gear"), TEXT("Spring") } },
-		{ TEXT("JokerTower"), Text(TEXT("小丑塔图纸")), Text(TEXT("基础攻击塔图纸，需要齿轮与弹簧搭建。")), { TEXT("Gear"), TEXT("Spring") } },
-		{ TEXT("BatteryBlaster"), Text(TEXT("电池炮台图纸")), Text(TEXT("能量型炮台图纸，需要电池和齿轮。")), { TEXT("Battery"), TEXT("Gear") } },
-		{ TEXT("RollingGuard"), Text(TEXT("滚轮守卫图纸")), Text(TEXT("控制路径的玩具守卫，需要车轮和弹簧。")), { TEXT("Wheel"), TEXT("Spring") } },
-		{ TEXT("RibbonTrap"), Text(TEXT("丝带陷阱图纸")), Text(TEXT("减速类陷阱图纸，需要丝带和齿轮。")), { TEXT("Ribbon"), TEXT("Gear") } },
-		{ TEXT("StarBeacon"), Text(TEXT("星徽信标图纸")), Text(TEXT("高级辅助塔图纸，需要星徽、电池和纸牌。")), { TEXT("Star"), TEXT("Battery"), TEXT("Card") } },
-		{ TEXT("DiceLauncher"), Text(TEXT("骰子发射器图纸")), Text(TEXT("随机弹道塔图纸，需要骰子和弹簧。")), { TEXT("Dice"), TEXT("Spring") } },
-		{ TEXT("CardWall"), Text(TEXT("纸牌墙图纸")), Text(TEXT("防御障碍图纸，需要纸牌和丝带。")), { TEXT("Card"), TEXT("Ribbon") } },
-		{ TEXT("ClockworkToy"), Text(TEXT("发条玩具图纸")), Text(TEXT("复合型玩具图纸，需要齿轮、弹簧和车轮。")), { TEXT("Gear"), TEXT("Spring"), TEXT("Wheel") } },
-		{ TEXT("PrismJoker"), Text(TEXT("棱彩小丑图纸")), Text(TEXT("稀有攻击塔图纸，需要星徽和骰子。")), { TEXT("Star"), TEXT("Dice") } },
-		{ TEXT("CarnivalCore"), Text(TEXT("狂欢核心图纸")), Text(TEXT("终阶核心图纸，需要多种高级零件组合。")), { TEXT("Star"), TEXT("Battery"), TEXT("Dice"), TEXT("Card") } }
-	};
-	}
-
-	if (ToyBoxes.IsEmpty())
-	{
-		UE_LOG(LogTTDResearch, Warning, TEXT("Research toy boxes DataTable is missing or empty; using C++ fallback sample toy boxes."));
-	ToyBoxes = {
-		{ TEXT("BasicToyBox"), Text(TEXT("基础玩具盒")), Text(TEXT("常见零件玩具盒，适合早期制作。")), { TEXT("Gear"), TEXT("Spring"), TEXT("Card") }, 20.0f },
-		{ TEXT("MechanicToyBox"), Text(TEXT("机械玩具盒")), Text(TEXT("偏向机械结构零件的玩具盒。")), { TEXT("Gear"), TEXT("Wheel"), TEXT("Spring") }, 35.0f },
-		{ TEXT("EnergyToyBox"), Text(TEXT("能量玩具盒")), Text(TEXT("更容易开出电池类零件。")), { TEXT("Battery"), TEXT("Gear"), TEXT("Star") }, 45.0f },
-		{ TEXT("PartyToyBox"), Text(TEXT("派对玩具盒")), Text(TEXT("包含装饰和随机主题零件。")), { TEXT("Ribbon"), TEXT("Dice"), TEXT("Card") }, 50.0f },
-		{ TEXT("RareToyBox"), Text(TEXT("稀有玩具盒")), Text(TEXT("有机会获得高级图纸所需零件。")), { TEXT("Star"), TEXT("Battery"), TEXT("Dice") }, 70.0f },
-		{ TEXT("CardToyBox"), Text(TEXT("纸牌玩具盒")), Text(TEXT("纸牌主题零件集合。")), { TEXT("Card"), TEXT("Dice"), TEXT("Ribbon") }, 40.0f },
-		{ TEXT("GuardToyBox"), Text(TEXT("守卫玩具盒")), Text(TEXT("防御类玩具常用零件集合。")), { TEXT("Wheel"), TEXT("Gear"), TEXT("Battery") }, 55.0f }
-	};
-	}
-
-	EnsureBattleDiagramDefinitions(Diagrams);
 }
 
 void UTTDResearchSubsystem::LoadDefinitionsFromSettings(const UTTDDeveloperSettings& Settings)
@@ -690,17 +611,12 @@ void UTTDResearchSubsystem::LoadOrCreateProgress()
 {
 	ActiveSave = nullptr;
 	const UTTDDeveloperSettings* Settings = GetDefault<UTTDDeveloperSettings>();
+	bool bCreatedNewSave = false;
 
 	const FString SaveSlotName = GetSaveSlotName();
 	if (UGameplayStatics::DoesSaveGameExist(SaveSlotName, UserIndex))
 	{
 		ActiveSave = Cast<UTTDSaveGame>(UGameplayStatics::LoadGameFromSlot(SaveSlotName, UserIndex));
-		if (ActiveSave && ActiveSave->SaveVersion < 2)
-		{
-			UE_LOG(LogTTDResearch, Warning, TEXT("Resetting research progress because save version %d is older than %d."), ActiveSave->SaveVersion, UTTDSaveGame::CurrentSaveVersion);
-			UGameplayStatics::DeleteGameInSlot(SaveSlotName, UserIndex);
-			ActiveSave = nullptr;
-		}
 	}
 
 	if (!ActiveSave)
@@ -708,9 +624,14 @@ void UTTDResearchSubsystem::LoadOrCreateProgress()
 		ActiveSave = Cast<UTTDSaveGame>(UGameplayStatics::CreateSaveGameObject(UTTDSaveGame::StaticClass()));
 		ActiveSave->SaveVersion = UTTDSaveGame::CurrentSaveVersion;
 		ActiveSave->LastSavedUnixSeconds = FDateTime::UtcNow().ToUnixTimestamp();
+		bCreatedNewSave = true;
 	}
 	else
 	{
+		if (ActiveSave->SaveVersion < UTTDSaveGame::CurrentSaveVersion)
+		{
+			UE_LOG(LogTTDResearch, Log, TEXT("Upgrading research save version %d to %d without clearing player progress."), ActiveSave->SaveVersion, UTTDSaveGame::CurrentSaveVersion);
+		}
 		bProgressDirty |= ActiveSave->SaveVersion < UTTDSaveGame::CurrentSaveVersion;
 		ActiveSave->SaveVersion = UTTDSaveGame::CurrentSaveVersion;
 		NormalizePartInventory();
@@ -727,8 +648,34 @@ void UTTDResearchSubsystem::LoadOrCreateProgress()
 
 	if (Settings)
 	{
+		if (bCreatedNewSave)
+		{
+			ApplyDefaultStartingInventory(*Settings);
+		}
 		ApplyDefaultUnlocks(*Settings);
 	}
+}
+
+void UTTDResearchSubsystem::ApplyDefaultStartingInventory(const UTTDDeveloperSettings& Settings)
+{
+	if (!ActiveSave)
+	{
+		return;
+	}
+
+	for (const FTTDNameStack& Stack : Settings.DefaultStartingPartInventory)
+	{
+		AddStackCount(ActiveSave->PartInventory, Stack.Id, Stack.Count);
+	}
+
+	for (const FTTDNameStack& Stack : Settings.DefaultStartingToyBoxInventory)
+	{
+		AddStackCount(ActiveSave->ToyBoxInventory, Stack.Id, Stack.Count);
+	}
+
+	NormalizePartInventory();
+	NormalizeToyBoxInventory();
+	bProgressDirty = true;
 }
 
 void UTTDResearchSubsystem::ApplyDefaultUnlocks(const UTTDDeveloperSettings& Settings)

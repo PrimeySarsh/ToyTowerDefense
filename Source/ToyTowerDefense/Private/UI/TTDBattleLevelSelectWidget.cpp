@@ -15,6 +15,7 @@
 #include "Components/VerticalBoxSlot.h"
 #include "Engine/GameInstance.h"
 #include "TTDBattleWorldSubsystem.h"
+#include "TTDDeveloperSettings.h"
 #include "TTDMenuPlayerController.h"
 #include "TTDResearchSubsystem.h"
 #include "UI/TTDActionButtonWidget.h"
@@ -23,8 +24,6 @@
 
 namespace
 {
-	constexpr int32 MinVisibleMapNodes = 4;
-
 	UBorder* MakeBattleLevelSelectPanel(UWidgetTree* WidgetTree, const FLinearColor& Color, const FMargin& Padding)
 	{
 		UBorder* Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
@@ -168,6 +167,7 @@ void UTTDBattleLevelSelectWidget::NativeTick(const FGeometry& MyGeometry, const 
 void UTTDBattleLevelSelectWidget::BuildLayout()
 {
 	UBorder* Root = MakeBattleLevelSelectPanel(WidgetTree, TTDUIStyle::Backdrop(), FMargin(18.0f));
+	TTDUIStyle::ApplyScreenBackground(Root, ETTDScreenBackground::Battle, FMargin(18.0f));
 	WidgetTree->RootWidget = Root;
 
 	UVerticalBox* RootBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
@@ -188,6 +188,7 @@ void UTTDBattleLevelSelectWidget::BuildLayout()
 	BackSlot->SetVerticalAlignment(VAlign_Center);
 
 	UTextBlock* Title = MakeBattleLevelSelectText(WidgetTree, FText::FromString(TEXT("玩具工坊防线")), 24, TTDUIStyle::Ink());
+	Title->SetAutoWrapText(false);
 	UHorizontalBoxSlot* TitleSlot = TopRow->AddChildToHorizontalBox(Title);
 	TitleSlot->SetPadding(FMargin(14.0f, 0.0f, 12.0f, 0.0f));
 	TitleSlot->SetVerticalAlignment(VAlign_Center);
@@ -290,6 +291,12 @@ void UTTDBattleLevelSelectWidget::LoadData()
 	{
 		CachedLevels = BattleSubsystem->GetBattleLevelDefinitions();
 	}
+
+	const FName DemoLevelId = GetDefault<UTTDDeveloperSettings>()->DefaultBattleLevelId;
+	CachedLevels.RemoveAll([DemoLevelId](const FTTDBattleLevelDefinition& LevelDefinition)
+	{
+		return LevelDefinition.LevelId != DemoLevelId;
+	});
 	const TSet<FName> RequiredBattleDiagramIds = BuildLevelSelectRequiredBattleDiagramIds(BattleSubsystem);
 
 	if (!CachedLevels.IsEmpty())
@@ -394,31 +401,27 @@ void UTTDBattleLevelSelectWidget::RebuildMap()
 		AddCanvasWidget(MapCanvas, PathSegment, PathAnchors[Index], FVector2D(190.0f, 9.0f));
 	}
 
-	const int32 VisibleNodeCount = FMath::Max(MinVisibleMapNodes, CachedLevels.Num());
-	for (int32 Index = 0; Index < VisibleNodeCount; ++Index)
+	for (int32 Index = 0; Index < CachedLevels.Num(); ++Index)
 	{
-		const bool bHasLevel = CachedLevels.IsValidIndex(Index);
-		const bool bSelected = bHasLevel && CachedLevels[Index].LevelId == SelectedLevelId;
-		const FText LabelText = bHasLevel
-			? FText::AsNumber(Index + 1)
-			: FText::FromString(TEXT("锁"));
-		const ETTDActionButtonVariant Variant = !bHasLevel
-			? ETTDActionButtonVariant::LevelNodeLocked
-			: (bSelected ? ETTDActionButtonVariant::LevelNodeSelected : ETTDActionButtonVariant::LevelNode);
+		const bool bSelected = CachedLevels[Index].LevelId == SelectedLevelId;
+		const FText LabelText = FText::AsNumber(Index + 1);
+		const ETTDActionButtonVariant Variant = bSelected ? ETTDActionButtonVariant::LevelNodeSelected : ETTDActionButtonVariant::LevelNode;
 
 		FSimpleDelegate NodeDelegate;
-		if (bHasLevel)
+		const FName LevelId = CachedLevels[Index].LevelId;
+		NodeDelegate.BindWeakLambda(this, [this, LevelId]()
 		{
-			const FName LevelId = CachedLevels[Index].LevelId;
-			NodeDelegate.BindWeakLambda(this, [this, LevelId]()
-			{
-				HandleLevelNodeClicked(LevelId);
-			});
-		}
+			HandleLevelNodeClicked(LevelId);
+		});
 
-		UTTDActionButtonWidget* NodeButton = MakeBattleLevelSelectButton(WidgetTree, LabelText, bHasLevel, NodeDelegate, Variant);
+		UTTDActionButtonWidget* NodeButton = MakeBattleLevelSelectButton(WidgetTree, LabelText, true, NodeDelegate, Variant);
 		AddCanvasWidget(MapCanvas, NodeButton, NodeAnchorForIndex(Index), FVector2D(74.0f, 58.0f));
 	}
+
+	UBorder* FutureLabel = MakeBattleLevelSelectPanel(WidgetTree, FLinearColor(1.0f, 0.976f, 0.914f, 0.76f), FMargin(14.0f, 9.0f));
+	FutureLabel->SetVisibility(ESlateVisibility::HitTestInvisible);
+	FutureLabel->AddChild(MakeBattleLevelSelectText(WidgetTree, FText::FromString(TEXT("更多关卡开发中")), 15, TTDUIStyle::MutedInk(), ETextJustify::Center));
+	AddCanvasWidget(MapCanvas, FutureLabel, FVector2D(0.72f, 0.80f), FVector2D(190.0f, 44.0f));
 }
 
 void UTTDBattleLevelSelectWidget::RebuildPanel()

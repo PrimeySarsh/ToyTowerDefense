@@ -101,6 +101,9 @@ private:
 	TObjectPtr<UTextBlock> VictoryText;
 
 	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> ResultTitleText;
+
+	UPROPERTY(Transient)
 	TObjectPtr<UVerticalBox> BuildingList;
 
 	UPROPERTY(Transient)
@@ -170,4 +173,5 @@ private:
 	FText BuildInventoryText(const TArray<FName>& DiagramIds, const TArray<FTTDNameStack>& Parts, const TArray<FTTDNameStack>& ToyBoxes) const;
 	void HandleTestCheatClicked();
 	void HandleSellSelectedBuildingClicked();
+	void HandleReturnToLevelSelectClicked();
 };

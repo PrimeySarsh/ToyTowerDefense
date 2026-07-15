@@ -48,6 +48,7 @@ void UTTDWarehouseWidget::NativeOnInitialized()
 	Super::NativeOnInitialized();
 
 	UBorder* Root = MakeWarehousePanel(WidgetTree, TTDUIStyle::Backdrop(), FMargin(32.0f, 28.0f));
+	TTDUIStyle::ApplyScreenBackground(Root, ETTDScreenBackground::Main, FMargin(32.0f, 28.0f));
 	WidgetTree->RootWidget = Root;
 
 	UVerticalBox* RootBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());

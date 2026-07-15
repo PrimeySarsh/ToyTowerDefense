@@ -10,6 +10,13 @@ class UBorder;
 class UTextBlock;
 class UWidget;
 
+enum class ETTDScreenBackground : uint8
+{
+	Start,
+	Main,
+	Battle
+};
+
 namespace TTDUIStyle
 {
 	FLinearColor Backdrop();
@@ -34,6 +41,7 @@ namespace TTDUIStyle
 	FButtonStyle MakeButtonStyle(ETTDActionButtonVariant Variant, bool bEnabled);
 
 	void ApplyPanel(UBorder* Border, const FLinearColor& Color, const FMargin& Padding);
+	void ApplyScreenBackground(UBorder* Border, ETTDScreenBackground Background, const FMargin& Padding);
 	void ApplyTopBarPanel(UBorder* Border);
 	void ApplyWoodFramePanel(UBorder* Border, const FMargin& Padding);
 	void ApplyPaperPanel(UBorder* Border, const FMargin& Padding);

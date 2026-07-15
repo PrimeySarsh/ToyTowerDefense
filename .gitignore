@@ -37,6 +37,13 @@
 *.code-workspace
 *.DotSettings.user
 .vsconfig
+*.slnx
+
+# Local AI/editor integrations
+/.codex/
+/.cursor/
+/.gemini/
+/.mcp.json
 
 # Python caches
 __pycache__/
@@ -62,6 +69,7 @@ desktop.ini
 !/docs/策划须知.md
 !/docs/如何配置.md
 !/docs/免编译打开说明.md
+!/docs/代码审查.md
 
 # Keep UE project content/config/source/assets tracked.
 # Do not ignore binary content assets such as .uasset and .umap.

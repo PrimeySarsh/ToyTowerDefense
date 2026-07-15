@@ -90,6 +90,8 @@ namespace
 			Settings->DefaultUnlockedDiagramIds.Reset();
 			Settings->DefaultUnlockedToyBoxIds = { TEXT("TestToyBox"), TEXT("BatteryToyBox") };
 			Settings->DefaultUnlockedPartIds.Reset();
+			Settings->DefaultStartingPartInventory.Reset();
+			Settings->DefaultStartingToyBoxInventory.Reset();
 		}
 	};
 
@@ -100,7 +102,9 @@ namespace
 		const FString& OriginalSaveSlotName,
 		const TArray<FName>& OriginalDefaultUnlockedDiagramIds,
 		const TArray<FName>& OriginalDefaultUnlockedToyBoxIds,
-		const TArray<FName>& OriginalDefaultUnlockedPartIds)
+		const TArray<FName>& OriginalDefaultUnlockedPartIds,
+		const TArray<FTTDNameStack>& OriginalDefaultStartingPartInventory,
+		const TArray<FTTDNameStack>& OriginalDefaultStartingToyBoxInventory)
 	{
 		Settings->GameplayTagDataTables = OriginalDataTables;
 		Settings->CraftingQueueMaxSlots = OriginalCraftingQueueMaxSlots;
@@ -108,6 +112,8 @@ namespace
 		Settings->DefaultUnlockedDiagramIds = OriginalDefaultUnlockedDiagramIds;
 		Settings->DefaultUnlockedToyBoxIds = OriginalDefaultUnlockedToyBoxIds;
 		Settings->DefaultUnlockedPartIds = OriginalDefaultUnlockedPartIds;
+		Settings->DefaultStartingPartInventory = OriginalDefaultStartingPartInventory;
+		Settings->DefaultStartingToyBoxInventory = OriginalDefaultStartingToyBoxInventory;
 	}
 
 	int32 FindResearchTestStackCount(const TArray<FTTDNameStack>& Stacks, const FName Id)
@@ -138,8 +144,10 @@ bool FTTDResearchSubsystemTests::RunTest(const FString& Parameters)
 	const TArray<FName> OriginalDefaultUnlockedDiagramIds = Settings->DefaultUnlockedDiagramIds;
 	const TArray<FName> OriginalDefaultUnlockedToyBoxIds = Settings->DefaultUnlockedToyBoxIds;
 	const TArray<FName> OriginalDefaultUnlockedPartIds = Settings->DefaultUnlockedPartIds;
+	const TArray<FTTDNameStack> OriginalDefaultStartingPartInventory = Settings->DefaultStartingPartInventory;
+	const TArray<FTTDNameStack> OriginalDefaultStartingToyBoxInventory = Settings->DefaultStartingToyBoxInventory;
 
-	auto RestoreAll = [Settings, OriginalDataTables, OriginalCraftingQueueMaxSlots, OriginalSaveSlotName, OriginalDefaultUnlockedDiagramIds, OriginalDefaultUnlockedToyBoxIds, OriginalDefaultUnlockedPartIds]()
+	auto RestoreAll = [Settings, OriginalDataTables, OriginalCraftingQueueMaxSlots, OriginalSaveSlotName, OriginalDefaultUnlockedDiagramIds, OriginalDefaultUnlockedToyBoxIds, OriginalDefaultUnlockedPartIds, OriginalDefaultStartingPartInventory, OriginalDefaultStartingToyBoxInventory]()
 	{
 		RestoreSettings(
 			Settings,
@@ -148,12 +156,42 @@ bool FTTDResearchSubsystemTests::RunTest(const FString& Parameters)
 			OriginalSaveSlotName,
 			OriginalDefaultUnlockedDiagramIds,
 			OriginalDefaultUnlockedToyBoxIds,
-			OriginalDefaultUnlockedPartIds);
+			OriginalDefaultUnlockedPartIds,
+			OriginalDefaultStartingPartInventory,
+			OriginalDefaultStartingToyBoxInventory);
 	};
 
 	const FTTDResearchTestTables Tables;
 	Tables.Configure(Settings);
 	UGameplayStatics::DeleteGameInSlot(Settings->SaveSlotName, 0);
+
+	Settings->DefaultStartingToyBoxInventory = { FTTDNameStack(TEXT("TestToyBox"), 1) };
+	{
+		TStrongObjectPtr<UGameInstance> NewSaveGameInstance(NewObject<UGameInstance>());
+		NewSaveGameInstance->Init();
+		UTTDResearchSubsystem* NewSaveSubsystem = NewSaveGameInstance->GetSubsystem<UTTDResearchSubsystem>();
+		TestNotNull(TEXT("new-save research subsystem is available"), NewSaveSubsystem);
+		if (NewSaveSubsystem)
+		{
+			TestEqual(TEXT("new save receives configured starting toy box once"), NewSaveSubsystem->GetToyBoxCount(TEXT("TestToyBox")), 1);
+		}
+		NewSaveGameInstance->Shutdown();
+	}
+
+	Settings->DefaultStartingToyBoxInventory = { FTTDNameStack(TEXT("TestToyBox"), 9) };
+	{
+		TStrongObjectPtr<UGameInstance> ExistingSaveGameInstance(NewObject<UGameInstance>());
+		ExistingSaveGameInstance->Init();
+		UTTDResearchSubsystem* ExistingSaveSubsystem = ExistingSaveGameInstance->GetSubsystem<UTTDResearchSubsystem>();
+		TestNotNull(TEXT("existing-save research subsystem is available"), ExistingSaveSubsystem);
+		if (ExistingSaveSubsystem)
+		{
+			TestEqual(TEXT("existing save is not topped up from changed defaults"), ExistingSaveSubsystem->GetToyBoxCount(TEXT("TestToyBox")), 1);
+		}
+		ExistingSaveGameInstance->Shutdown();
+	}
+	UGameplayStatics::DeleteGameInSlot(Settings->SaveSlotName, 0);
+	Settings->DefaultStartingToyBoxInventory.Reset();
 
 	{
 		UTTDSaveGame* OldSave = Cast<UTTDSaveGame>(UGameplayStatics::CreateSaveGameObject(UTTDSaveGame::StaticClass()));
@@ -168,18 +206,18 @@ bool FTTDResearchSubsystemTests::RunTest(const FString& Parameters)
 		TestNotNull(TEXT("research subsystem loads for migration check"), MigrationSubsystem);
 		if (MigrationSubsystem)
 		{
-			TestEqual(TEXT("old save inventory is reset"), MigrationSubsystem->GetPartCount(TEXT("Gear")), 0);
-			bool bLegacyDiagramStillUnlocked = false;
-			for (const FTTDCollectionEntry& Entry : MigrationSubsystem->GetCollectionEntries(ETTDCollectionCategory::Diagram))
-			{
-				if (Entry.ItemId == TEXT("LegacyUnlocked") && Entry.bUnlocked)
-				{
-					bLegacyDiagramStillUnlocked = true;
-				}
-			}
-			TestFalse(TEXT("old save unlocked diagrams are not migrated"), bLegacyDiagramStillUnlocked);
+			TestEqual(TEXT("old save inventory is preserved during version upgrade"), MigrationSubsystem->GetPartCount(TEXT("Gear")), 99);
 		}
 		MigrationGameInstance->Shutdown();
+
+		UTTDSaveGame* UpgradedSave = Cast<UTTDSaveGame>(UGameplayStatics::LoadGameFromSlot(Settings->SaveSlotName, 0));
+		TestNotNull(TEXT("upgraded save remains readable"), UpgradedSave);
+		if (UpgradedSave)
+		{
+			TestEqual(TEXT("old save version is upgraded in place"), UpgradedSave->SaveVersion, UTTDSaveGame::CurrentSaveVersion);
+			TestTrue(TEXT("old save unlocked ids are preserved"), UpgradedSave->UnlockedDiagramIds.Contains(TEXT("LegacyUnlocked")));
+			TestEqual(TEXT("old save persisted inventory is preserved"), FindResearchTestStackCount(UpgradedSave->PartInventory, TEXT("Gear")), 99);
+		}
 	}
 
 	UGameplayStatics::DeleteGameInSlot(Settings->SaveSlotName, 0);

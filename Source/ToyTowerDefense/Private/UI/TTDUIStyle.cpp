@@ -3,6 +3,8 @@
 #include "Components/Border.h"
 #include "Components/TextBlock.h"
 #include "Components/Widget.h"
+#include "Engine/Texture2D.h"
+#include "TTDDeveloperSettings.h"
 #include "UI/TTDActionButtonWidget.h"
 
 namespace
@@ -180,6 +182,42 @@ namespace TTDUIStyle
 
 		Border->SetBrush(MakeBoxBrush(Color));
 		Border->SetPadding(Padding);
+	}
+
+	void ApplyScreenBackground(UBorder* Border, const ETTDScreenBackground Background, const FMargin& Padding)
+	{
+		ApplyPanel(Border, Backdrop(), Padding);
+		if (!Border)
+		{
+			return;
+		}
+
+		const UTTDDeveloperSettings* Settings = GetDefault<UTTDDeveloperSettings>();
+		if (!Settings)
+		{
+			return;
+		}
+
+		const TSoftObjectPtr<UTexture2D>* TextureReference = nullptr;
+		switch (Background)
+		{
+		case ETTDScreenBackground::Start:
+			TextureReference = &Settings->StartScreenBackground;
+			break;
+		case ETTDScreenBackground::Battle:
+			TextureReference = &Settings->BattleMenuBackground;
+			break;
+		case ETTDScreenBackground::Main:
+		default:
+			TextureReference = &Settings->MainMenuBackground;
+			break;
+		}
+
+		if (UTexture2D* Texture = TextureReference ? TextureReference->LoadSynchronous() : nullptr)
+		{
+			Border->SetBrushFromTexture(Texture);
+			Border->SetBrushColor(FLinearColor::White);
+		}
 	}
 
 	void ApplyTopBarPanel(UBorder* Border)

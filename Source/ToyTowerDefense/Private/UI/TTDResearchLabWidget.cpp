@@ -14,6 +14,7 @@
 #include "Components/VerticalBoxSlot.h"
 #include "Engine/GameInstance.h"
 #include "GameFramework/GameplayMessageSubsystem.h"
+#include "TTDDeveloperSettings.h"
 #include "TTDMenuPlayerController.h"
 #include "TTDResearchSubsystem.h"
 #include "UI/TTDActionButtonWidget.h"
@@ -55,8 +56,13 @@ void UTTDResearchLabWidget::NativeOnInitialized()
 	Super::NativeOnInitialized();
 
 	UBorder* Root = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-	TTDUIStyle::ApplyPanel(Root, TTDUIStyle::Backdrop(), FMargin(18.0f));
+	TTDUIStyle::ApplyScreenBackground(Root, ETTDScreenBackground::Main, FMargin(18.0f));
 	WidgetTree->RootWidget = Root;
+
+	if (const UTTDDeveloperSettings* Settings = GetDefault<UTTDDeveloperSettings>())
+	{
+		SelectedToyBoxId = Settings->DefaultSelectedToyBoxId;
+	}
 
 	UOverlay* RootOverlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass());
 	Root->AddChild(RootOverlay);
@@ -250,6 +256,8 @@ void UTTDResearchLabWidget::RenderAlmanac()
 	if (UTTDResearchSubsystem* ResearchSubsystem = GetResearchSubsystem())
 	{
 		const TArray<FTTDCollectionEntry> Entries = ResearchSubsystem->GetCollectionEntries(ActiveCollectionCategory);
+		const UTTDDeveloperSettings* Settings = GetDefault<UTTDDeveloperSettings>();
+		const int32 ColumnCount = Settings ? FMath::Max(1, Settings->ResearchCollectionColumns) : 5;
 		for (int32 Index = 0; Index < Entries.Num(); ++Index)
 		{
 			const FTTDCollectionEntry Entry = Entries[Index];
@@ -261,7 +269,7 @@ void UTTDResearchLabWidget::RenderAlmanac()
 			});
 
 			UTTDActionButtonWidget* EntryButton = MakeResearchLabButton(WidgetTree, ButtonLabel, Entry.bUnlocked, EntryDelegate, ETTDActionButtonVariant::QueueSlot);
-			UGridSlot* GridSlot = Grid->AddChildToGrid(EntryButton, Index / 5, Index % 5);
+			UGridSlot* GridSlot = Grid->AddChildToGrid(EntryButton, Index / ColumnCount, Index % ColumnCount);
 			GridSlot->SetPadding(FMargin(8.0f));
 		}
 	}
@@ -583,11 +591,13 @@ void UTTDResearchLabWidget::UpdateResearchQueueRefreshTimer()
 	{
 		if (!TimerManager.IsTimerActive(ResearchQueueRefreshTimerHandle))
 		{
+			const UTTDDeveloperSettings* Settings = GetDefault<UTTDDeveloperSettings>();
+			const float RefreshInterval = Settings ? FMath::Max(0.1f, Settings->ResearchUIRefreshIntervalSeconds) : 1.0f;
 			TimerManager.SetTimer(
 				ResearchQueueRefreshTimerHandle,
 				this,
 				&UTTDResearchLabWidget::RefreshResearchQueueButtons,
-				1.0f,
+				RefreshInterval,
 				true);
 		}
 	}

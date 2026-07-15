@@ -28,7 +28,7 @@ void UTTDMainMenuWidget::NativeOnInitialized()
 	Super::NativeOnInitialized();
 
 	UBorder* Root = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-	TTDUIStyle::ApplyPanel(Root, TTDUIStyle::Backdrop(), FMargin(54.0f, 48.0f));
+	TTDUIStyle::ApplyScreenBackground(Root, ETTDScreenBackground::Main, FMargin(54.0f, 48.0f));
 
 	UVerticalBox* RootBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	Root->AddChild(RootBox);

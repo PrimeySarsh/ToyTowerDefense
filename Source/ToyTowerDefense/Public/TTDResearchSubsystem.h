@@ -103,6 +103,7 @@ private:
 	void LoadDefinitionsFromSettings(const UTTDDeveloperSettings& Settings);
 	void LoadOrCreateProgress();
 	void ApplyDefaultUnlocks(const UTTDDeveloperSettings& Settings);
+	void ApplyDefaultStartingInventory(const UTTDDeveloperSettings& Settings);
 	void ApplyOfflineCraftingProgress();
 	void SaveProgress();
 	void BroadcastQueueChanged() const;

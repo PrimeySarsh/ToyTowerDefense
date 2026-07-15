@@ -165,7 +165,8 @@ void UTTDActionButtonWidget::ApplyConfiguration()
 			break;
 		}
 
-		TTDUIStyle::ApplyText(Label, FontSize, bButtonEnabled ? TTDUIStyle::Ink() : TTDUIStyle::MutedInk(), ETextJustify::Center, true);
+		const bool bAllowWrap = VisualVariant != ETTDActionButtonVariant::Primary && VisualVariant != ETTDActionButtonVariant::MenuCard;
+		TTDUIStyle::ApplyText(Label, FontSize, bButtonEnabled ? TTDUIStyle::Ink() : TTDUIStyle::MutedInk(), ETextJustify::Center, bAllowWrap);
 	}
 
 	ApplyVariantSizing();
