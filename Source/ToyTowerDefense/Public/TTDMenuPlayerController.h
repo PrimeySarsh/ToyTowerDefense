@@ -61,6 +61,10 @@ public:
 
 	void SetBattleStatusMessage(const FText& Message);
 
+	/** Captures the main UI and battle screens for unattended delivery validation, then exits. */
+	UFUNCTION(Exec)
+	void TTDCaptureVisualValidation();
+
 protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Toy Tower Defense|Menu")
 	TSubclassOf<UUserWidget> StartMenuWidgetClass;
@@ -111,4 +115,5 @@ private:
 	void ApplyBattleCameraView();
 	ACameraActor* FindPlacedBattleCamera() const;
 	ACameraActor* SpawnFallbackBattleCamera();
+	void CaptureVisualValidationScreenshot(const TCHAR* StageName) const;
 };

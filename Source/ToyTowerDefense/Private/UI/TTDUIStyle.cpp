@@ -146,7 +146,7 @@ namespace TTDUIStyle
 		case ETTDActionButtonVariant::Primary:
 			return MakeStyle(Blue(), FLinearColor(0.255f, 0.714f, 0.910f, 1.0f), FLinearColor(0.137f, 0.490f, 0.733f, 1.0f), FMargin(30.0f, 16.0f));
 		case ETTDActionButtonVariant::MenuCard:
-			return MakeStyle(FLinearColor(0.93f, 0.56f, 0.36f, 1.0f), FLinearColor(0.99f, 0.66f, 0.44f, 1.0f), FLinearColor(0.75f, 0.36f, 0.25f, 1.0f), FMargin(34.0f, 44.0f));
+			return MakeStyle(FLinearColor(0.61f, 0.30f, 0.13f, 0.98f), FLinearColor(0.75f, 0.39f, 0.17f, 1.0f), FLinearColor(0.45f, 0.20f, 0.09f, 1.0f), FMargin(34.0f, 44.0f));
 		case ETTDActionButtonVariant::QueueSlot:
 			return MakeStyle(FLinearColor(0.58f, 0.74f, 0.78f, 1.0f), FLinearColor(0.66f, 0.83f, 0.87f, 1.0f), FLinearColor(0.42f, 0.58f, 0.63f, 1.0f), FMargin(14.0f, 12.0f));
 		case ETTDActionButtonVariant::Danger:

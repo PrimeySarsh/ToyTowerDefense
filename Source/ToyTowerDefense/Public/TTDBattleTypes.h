@@ -112,6 +112,20 @@ struct FTTDBattleBackgroundDefinition
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle")
 	FLinearColor LightColor = FLinearColor(1.0f, 0.93f, 0.82f, 1.0f);
+
+	/** Optional fallback key light for maps that do not provide their own lighting. Keep disabled on authored maps. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle|Presentation")
+	bool bEnableKeyLight = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle|Presentation", meta = (EditCondition = "bEnableKeyLight", ClampMin = "0.0"))
+	float KeyLightIntensity = 1.5f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle|Presentation", meta = (EditCondition = "bEnableKeyLight"))
+	FRotator KeyLightRotation = FRotator(-55.0f, -35.0f, 0.0f);
+
+	/** Raise this above the map sun only when the fallback light must own forward shading. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toy Tower Defense|Battle|Presentation", meta = (EditCondition = "bEnableKeyLight", ClampMin = "0"))
+	int32 KeyLightForwardShadingPriority = 0;
 };
 
 USTRUCT(BlueprintType)

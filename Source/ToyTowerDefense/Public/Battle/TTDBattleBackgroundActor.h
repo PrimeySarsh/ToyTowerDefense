@@ -26,6 +26,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Toy Tower Defense|Battle")
 	const FTTDBattleBackgroundDefinition& GetBackgroundDefinition() const { return Definition; }
 
+	UFUNCTION(BlueprintPure, Category = "Toy Tower Defense|Battle")
+	bool IsKeyLightEnabled() const;
+
+	UFUNCTION(BlueprintPure, Category = "Toy Tower Defense|Battle")
+	float GetKeyLightIntensity() const;
+
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Toy Tower Defense|Battle")
 	TObjectPtr<USceneComponent> SceneRoot;

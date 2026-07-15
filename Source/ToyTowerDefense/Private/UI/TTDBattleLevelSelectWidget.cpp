@@ -217,7 +217,7 @@ void UTTDBattleLevelSelectWidget::BuildLayout()
 	MapFrameSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	MapFrameSlot->SetPadding(FMargin(0.0f, 0.0f, 16.0f, 0.0f));
 
-	UBorder* MapSurface = MakeBattleLevelSelectPanel(WidgetTree, FLinearColor(0.83f, 0.52f, 0.27f, 1.0f), FMargin(0.0f));
+	UBorder* MapSurface = MakeBattleLevelSelectPanel(WidgetTree, FLinearColor(0.25f, 0.16f, 0.09f, 0.96f), FMargin(0.0f));
 	MapFrame->AddChild(MapSurface);
 
 	MapCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
@@ -381,9 +381,9 @@ void UTTDBattleLevelSelectWidget::RebuildMap()
 
 	for (const FDecorationSpec& Decoration : Decorations)
 	{
-		UBorder* ToyPanel = MakeBattleLevelSelectPanel(WidgetTree, FLinearColor(1.0f, 0.976f, 0.914f, 0.46f), FMargin(8.0f));
+		UBorder* ToyPanel = MakeBattleLevelSelectPanel(WidgetTree, FLinearColor(0.77f, 0.55f, 0.33f, 0.88f), FMargin(8.0f));
 		ToyPanel->SetVisibility(ESlateVisibility::HitTestInvisible);
-		ToyPanel->AddChild(MakeBattleLevelSelectText(WidgetTree, FText::FromString(Decoration.Label), 16, TTDUIStyle::MutedInk(), ETextJustify::Center));
+		ToyPanel->AddChild(MakeBattleLevelSelectText(WidgetTree, FText::FromString(Decoration.Label), 16, TTDUIStyle::Cream(), ETextJustify::Center));
 		AddCanvasWidget(MapCanvas, ToyPanel, Decoration.Anchor, Decoration.Size);
 	}
 
@@ -395,7 +395,7 @@ void UTTDBattleLevelSelectWidget::RebuildMap()
 
 	for (int32 Index = 0; Index < UE_ARRAY_COUNT(PathAnchors); ++Index)
 	{
-		UBorder* PathSegment = MakeBattleLevelSelectPanel(WidgetTree, FLinearColor(1.0f, 0.937f, 0.780f, 0.62f), FMargin(0.0f));
+		UBorder* PathSegment = MakeBattleLevelSelectPanel(WidgetTree, FLinearColor(0.890f, 0.604f, 0.212f, 0.86f), FMargin(0.0f));
 		PathSegment->SetVisibility(ESlateVisibility::HitTestInvisible);
 		PathSegment->SetRenderTransformAngle(Index == 0 ? 25.0f : (Index == 1 ? -18.0f : 26.0f));
 		AddCanvasWidget(MapCanvas, PathSegment, PathAnchors[Index], FVector2D(190.0f, 9.0f));

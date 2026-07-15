@@ -166,7 +166,15 @@ void UTTDActionButtonWidget::ApplyConfiguration()
 		}
 
 		const bool bAllowWrap = VisualVariant != ETTDActionButtonVariant::Primary && VisualVariant != ETTDActionButtonVariant::MenuCard;
-		TTDUIStyle::ApplyText(Label, FontSize, bButtonEnabled ? TTDUIStyle::Ink() : TTDUIStyle::MutedInk(), ETextJustify::Center, bAllowWrap);
+		FLinearColor LabelColor = bButtonEnabled ? TTDUIStyle::Ink() : TTDUIStyle::MutedInk();
+		if (bButtonEnabled &&
+			(VisualVariant == ETTDActionButtonVariant::Primary ||
+			 VisualVariant == ETTDActionButtonVariant::MenuCard ||
+			 VisualVariant == ETTDActionButtonVariant::Danger))
+		{
+			LabelColor = TTDUIStyle::Cream();
+		}
+		TTDUIStyle::ApplyText(Label, FontSize, LabelColor, ETextJustify::Center, bAllowWrap);
 	}
 
 	ApplyVariantSizing();

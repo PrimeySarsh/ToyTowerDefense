@@ -151,7 +151,7 @@ E:\soft_UE\UE\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe E:\Github\ToyTow
 
 - UI 文案和样式仍主要写在 C++ Widget 中，后续可迁到 StringTable、DataTable 或 Widget Blueprint。
 - 试玩版只显示 `DefaultBattleLevelId` 指定的一关，不包含多关卡进度系统。
-- 战斗地图仍有方向光竞争提示和偏高曝光，需要后续在地图资产中整理灯光。
+- 战斗地图已整理为单一主方向光和单一天空光；`FTTDBattleBackgroundDefinition::bEnableKeyLight` 只用于无关卡灯光的测试地图，正式地图默认关闭。
 - 当前不包含 Shipping 安装包、正式图标集、选项系统或结算后的立即重试。
 
 ## 推荐阅读顺序
