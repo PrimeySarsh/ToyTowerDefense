@@ -1,6 +1,6 @@
 # Web 原型分支说明
 
-本目录的浏览器版原型维护在 `codex/web-demo` 分支中，与 Unreal Engine 主项目分开迭代。
+浏览器版原型维护在 `codex/web-demo` 分支中，与 Unreal Engine 主项目完全分开迭代。本分支的仓库根目录就是 Web 项目，不包含 UE 源码、资产或配置。
 
 ## 这个分支包含什么
 
@@ -13,7 +13,6 @@
 
 ```powershell
 git switch codex/web-demo
-cd Web
 npm install
 npm run dev
 ```

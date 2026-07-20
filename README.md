@@ -1,11 +1,10 @@
 # ToyTowerDefense Web
 
-一个独立于 UE 运行代码的桌面浏览器版塔防游戏。玩法依据仓库文档整理，视觉与交互重新设计为纸板玩具工作台风格；`Content/` 目录只用于确认已有资产的主题和名称，浏览器不会尝试读取 `.uasset`。
+一个独立于 UE 运行代码的桌面浏览器版塔防游戏。玩法依据原项目设定整理，视觉与交互重新设计为纸板玩具工作台风格。本分支只包含浏览器运行所需的代码、资源、测试与配置，不包含也不会读取 Unreal Engine 的 `.uasset`、`Content/` 或工程配置文件。
 
 ## 启动
 
 ```powershell
-cd Web
 npm install
 npm run dev
 ```
