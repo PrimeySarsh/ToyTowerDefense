@@ -1,57 +1,114 @@
-# ToyTowerDefense
+# ToyTowerDefense - 策划使用说明
 
-`ToyTowerDefense` 是一个基于 Unreal Engine 5.8 的 C++ 玩具塔防项目。当前仓库提供一关可直接在 Editor 中运行的完整试玩闭环。
+`ToyTowerDefense` 是一款以“拼装玩具守护城堡”为主题的塔防试玩项目。玩家通过研究、制作和开启玩具盒获得零件与图纸，在关卡中搭建玩具防线，抵御一波波敌人并守护城堡。
 
-## 当前内容
+当前版本已经可以从开始界面进入研究所、准备战斗、完成一关防守并结算。它适合用来验证关卡节奏、建筑组合、资源产出和玩具盒奖励。
 
-- 研究所：图鉴、图纸研发、玩具盒制作队列、离线进度补算。
-- 仓库：零件、图纸、玩具盒库存展示。
-- 战前配置：选择携带图纸和真实玩具盒库存。
-- 战斗：波次刷怪、金币掉落、开盒获取零件、建造/升级/出售、特殊塔、陷阱、友军，以及胜利/失败/配置错误结算。
-- 配置：核心玩法数据通过 `UTTDDeveloperSettings` 和 `GameplayTag -> DataTable` 管理。
-- 新手流程：新存档获得 `BasicToyBox ×1`，可立即完成第一次战前装配；已有存档不会被自动补仓或清空。
-- 画面：开始页、主菜单、研究所、选关和战斗 HUD 已统一视觉层级；战斗地图使用单一主方向光，关卡表可按需启用备用主光。
+## 先了解这一版能玩什么
 
-试玩流程：
+玩家流程如下：
 
-`开始界面 -> 主菜单 -> 仓库/研究所 -> 原型战斗 -> 战前装配 -> 波次战斗 -> 结算 -> 返回选关`
+`开始游戏 -> 主菜单 -> 研究所 / 仓库 / 关卡挑战 -> 战前装配 -> 波次战斗 -> 结算`
 
-## 快速打开
+| 环节 | 玩家做什么 | 策划主要关注什么 |
+| --- | --- | --- |
+| 研究所 | 查看图鉴、制作玩具盒、领取完成品 | 解锁顺序、制作时间、玩具盒内容 |
+| 仓库 | 查看持有的图纸、零件与玩具盒 | 初始库存是否足够支撑体验 |
+| 战前装配 | 选择本关可携带的图纸和玩具盒 | 可用建筑组合与入场资源 |
+| 战斗 | 开盒得零件、建造、防守、升级或拆除 | 波次压力、资源曲线、建筑强弱、地形效果 |
+| 结算 | 胜利、失败或显示配置错误 | 关卡目标是否清楚，失败是否合理 |
 
-项目已提交 Win64 Development Editor 预编译二进制。安装 Unreal Engine 5.8 后，可先运行：
+## 一局战斗如何运作
+
+### 胜负条件
+
+- 城堡生命归零：失败。
+- 所有波次都已生成，且场上没有敌人：胜利。
+- 关键数据或地图摆放缺失：不启动战斗，并在主菜单显示具体原因，避免进入无法完成的假战斗。
+
+### 玩家资源
+
+| 资源 | 来源 | 用途 |
+| --- | --- | --- |
+| 图纸 | 初始解锁、研究所、关卡配置 | 决定某种建筑能否建造；不消耗 |
+| 零件 | 初始资源、开启玩具盒 | 支付建筑建造与升级成本 |
+| 玩具盒 | 初始携带、研究所制作、关卡商店购买 | 开启后随机获得零件 |
+| 关卡货币 | 敌人死亡掉落 | 在本局购买玩具盒、提升容量或等级上限 |
+
+### 敌人与波次
+
+- 每个波次可以配置敌人种类、数量、生成间隔、波次开始延迟和刷怪组。
+- 敌人从地图上的指定刷怪点出现，优先攻击最近的我方目标，包括城堡和已建建筑。
+- 进度条按“尚未出现的敌人 + 场上存活敌人”的总权重计算，所以击杀高权重敌人会带来更明显的进度推进。
+
+### 建造与地形
+
+- 建筑只能放在地图预先摆好的建造格上；格子被占用后不可重复建造。
+- 只要拥有对应图纸，且零件足够，就可以建造。
+- 高度不会阻止建造。高地、低地或特殊格子的加成由“高度效果”配置，可以改攻击、射程、攻速、生命或投射物速度。
+- 建筑可选择、升级和出售；出售只返还建造成本。
+
+## 策划配置地图
+
+所有正式玩法数值均应在项目设置和 DataTable 中配置，而不是直接改 C++。常用入口是 Unreal Editor 的 **项目设置 > ToyTowerDefense Developer Settings**；这里会把每类配置表关联到项目。
+
+| 想调整的内容 | 对应配置表 | 常用调整项 |
+| --- | --- | --- |
+| 一关从哪里开始、带什么资源、有哪些波次 | Battle Levels（关卡表） | 城堡、初始图纸/零件/玩具盒/货币、波次列表 |
+| 敌人的压迫感与掉落 | Battle Enemies（敌人表） | 生命、移速、攻击、攻击范围、攻击间隔、进度权重、货币掉落 |
+| 出怪节奏 | Battle Waves（波次表） | 敌人、数量、间隔、延迟、Spawn Group |
+| 建筑的功能与成本 | Battle Buildings（建筑表） | 所需图纸、零件成本、攻击方式、攻击与生命属性 |
+| 开盒奖励 | Battle Toy Box Rewards（战斗玩具盒奖励表） | 价格、抽取次数、零件权重、数量区间 |
+| 格子地形加成 | Battle Height Effects（高度效果表） | 加成目标属性、加法/乘法/覆盖规则 |
+| 研究所图鉴与制作 | Research Parts / Diagrams / Toy Boxes（研究所表） | 解锁内容、制作时间、图纸成本、玩具盒奖池 |
+
+完整字段解释和填写建议见 [docs/如何配置.md](docs/如何配置.md)。玩法规则、当前验收重点和已知限制见 [docs/策划须知.md](docs/策划须知.md)。
+
+## 配一关的推荐顺序
+
+1. 在关卡表创建关卡，设定初始资源与要使用的波次。
+2. 在地图中摆放城堡、刷怪点和建造格；刷怪点的 `Spawn Group` 必须与波次设置对应。
+3. 配敌人表，再配波次表。先用少量敌人确认路径、目标选择和进度条正确，再增加数量与难度。
+4. 配建筑成本、攻击方式和图纸权限，保证初始资源至少能完成第一轮有效建造。
+5. 为有设计目的的格子填写高度效果；没有特殊意图时可以留空。
+6. 设置玩具盒价格与奖励，让敌人掉落货币、开盒和建造成本形成完整的资源循环。
+7. 进入游戏实测整关，记录首次建造时间、首次压力点、资源是否溢出以及胜负原因。
+
+## 关卡验收清单
+
+- [ ] 点击“关卡挑战”后能正常进入战斗，没有配置错误提示。
+- [ ] 城堡、刷怪点和建造格均已摆放；每个波次的刷怪组都能找到对应刷怪点。
+- [ ] 玩家开局拥有至少一种可建建筑的图纸和足够零件。
+- [ ] 敌人按预期出现、移动和攻击；击杀后给出正确货币。
+- [ ] 玩具盒能被购买和开启，奖励能用于后续建造。
+- [ ] 高度效果只在指定格子生效，并符合预期数值。
+- [ ] 所有敌人清空时胜利；城堡被摧毁时失败。
+
+## 当前版本边界
+
+- 当前是单关试玩闭环，主菜单默认只进入 `DefaultBattleLevelId` 指定的一关。
+- 暂不包含多关卡进度、正式图标集、选项系统、Shipping 安装包和结算后立即重试。
+- 仓库与研究所已可支撑首版资源循环；后续可继续扩展任务、成就、引导和正式成长线。
+- UI 文案与样式仍有一部分在 C++ Widget 中，后续可迁移到 StringTable、DataTable 或 Widget Blueprint，方便内容侧维护。
+
+## 浏览器版试玩（可选）
+
+浏览器版原型已拆分到 [`codex/web-demo` 分支](https://github.com/PrimeySarsh/ToyTowerDefense/tree/codex/web-demo/Web)，用于快速验证塔防规则与交互。它不读取 UE 的 `.uasset`，但复用了同一套玩具塔防主题和玩法结构。
+
+```powershell
+cd Web
+npm install
+npm run dev
+```
+
+使用前先执行 `git switch codex/web-demo`；该分支中的 [Web/BRANCH.md](https://github.com/PrimeySarsh/ToyTowerDefense/blob/codex/web-demo/Web/BRANCH.md) 说明了启动、测试和维护方式。
+
+## 开发交接
+
+项目使用 Unreal Engine 5.8。已提交 Win64 Development Editor 预编译二进制；安装 UE 5.8 后可运行以下脚本，再双击 `ToyTowerDefense.uproject`：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\Scripts\SetupDirectOpen.ps1
 ```
 
-脚本会检查预编译二进制并注册本机引擎关联。完成后可以直接双击 `ToyTowerDefense.uproject` 打开项目。
-
-如需从源码构建：
-
-```powershell
-E:\soft_UE\UE\UE_5.8\Engine\Build\BatchFiles\Build.bat ToyTowerDefenseEditor Win64 Development -Project=E:\Github\ToyTower\ToyTowerDefense\ToyTowerDefense.uproject -WaitMutex -NoHotReloadFromIDE
-```
-
-运行项目自动化测试：
-
-```powershell
-E:\soft_UE\UE\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe E:\Github\ToyTower\ToyTowerDefense\ToyTowerDefense.uproject -unattended -nop4 -nosplash -NullRHI -NoSound -ExecCmds="Automation RunTests ToyTowerDefense; Quit" -TestExit="Automation Test Queue Empty"
-```
-
-无人值守生成 1280×720 的五个主要界面验收截图：
-
-```powershell
-E:\soft_UE\UE\UE_5.8\Engine\Binaries\Win64\UnrealEditor.exe E:\Github\ToyTower\ToyTowerDefense\ToyTowerDefense.uproject -game -windowed -ResX=1280 -ResY=720 -RenderOffscreen -unattended -nop4 -nosplash -NoSound -ExecCmds="TTDCaptureVisualValidation" -log
-```
-
-截图输出到 `Saved/Screenshots/WindowsEditor`。该命令只在无人值守模式或开启测试按钮配置时执行。
-
-## 交付文档
-
-- `docs/策划须知.md`：当前玩法规则、验收重点和限制。
-- `docs/如何配置.md`：策划配置入口、DataTable 字段和配置建议。
-- `docs/免编译打开说明.md`：免编译打开项目的使用说明。
-
-## 说明
-
-本轮交付是 UE 5.8 Editor 试玩版，不包含 Shipping 安装包、选项系统、多关卡进度、正式图标集或“立即重试”。正式扩展关卡时需要继续补齐内容侧表格、蓝图和地图美术，但单关框架与策划配置链路已经可用。
+如需查看实现、消息系统和对象池设计，请阅读 [docs/项目使用与设计逻辑.md](docs/项目使用与设计逻辑.md)。
