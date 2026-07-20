@@ -1265,6 +1265,15 @@ bool FTTDBattleSystemTests::RunTest(const FString& Parameters)
 	{
 		TestEqual(TEXT("battle background uses configured X half extent"), BackgroundActor->GetBackgroundDefinition().ArenaHalfExtent.X, 1200.0);
 		TestEqual(TEXT("battle background uses configured Y half extent"), BackgroundActor->GetBackgroundDefinition().ArenaHalfExtent.Y, 900.0);
+		TestFalse(TEXT("authored battle maps do not receive an extra key light by default"), BackgroundActor->IsKeyLightEnabled());
+
+		FTTDBattleBackgroundDefinition LitBackground = BackgroundActor->GetBackgroundDefinition();
+		LitBackground.bEnableKeyLight = true;
+		LitBackground.KeyLightIntensity = 2.75f;
+		LitBackground.KeyLightForwardShadingPriority = 2;
+		BackgroundActor->ConfigureBackground(LitBackground);
+		TestTrue(TEXT("a level definition can explicitly enable the fallback key light"), BackgroundActor->IsKeyLightEnabled());
+		TestEqual(TEXT("fallback key light intensity comes from the level definition"), BackgroundActor->GetKeyLightIntensity(), 2.75f);
 	}
 	TestEqual(TEXT("battle starts in preparation phase"), BattleSubsystem->GetBattlePhase(), ETTDBattlePhase::Preparing);
 	TestEqual(TEXT("current wave is first wave during preparation"), BattleSubsystem->GetCurrentWaveNumber(), 1);

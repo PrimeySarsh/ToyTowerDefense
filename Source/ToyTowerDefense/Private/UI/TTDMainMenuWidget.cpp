@@ -4,6 +4,7 @@
 #include "Components/Border.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
@@ -28,19 +29,30 @@ void UTTDMainMenuWidget::NativeOnInitialized()
 	Super::NativeOnInitialized();
 
 	UBorder* Root = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-	TTDUIStyle::ApplyPanel(Root, TTDUIStyle::Backdrop(), FMargin(54.0f, 48.0f));
+	TTDUIStyle::ApplyScreenBackground(Root, ETTDScreenBackground::Main, FMargin(32.0f));
+	Root->SetHorizontalAlignment(HAlign_Center);
+	Root->SetVerticalAlignment(VAlign_Center);
+
+	USizeBox* MenuBounds = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+	MenuBounds->SetWidthOverride(1120.0f);
+	MenuBounds->SetHeightOverride(620.0f);
+	Root->AddChild(MenuBounds);
+
+	UBorder* MenuPanel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
+	TTDUIStyle::ApplyPanel(MenuPanel, FLinearColor(0.188f, 0.149f, 0.114f, 0.82f), FMargin(32.0f, 26.0f));
+	MenuBounds->AddChild(MenuPanel);
 
 	UVerticalBox* RootBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
-	Root->AddChild(RootBox);
+	MenuPanel->AddChild(RootBox);
 	WidgetTree->RootWidget = Root;
 
 	UTextBlock* Title = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
 	Title->SetText(FText::FromString(TEXT("作战桌面")));
-	TTDUIStyle::ApplyText(Title, 46, TTDUIStyle::Ink(), ETextJustify::Center, false);
+	TTDUIStyle::ApplyText(Title, 46, TTDUIStyle::Cream(), ETextJustify::Center, false);
 
 	UVerticalBoxSlot* TitleSlot = RootBox->AddChildToVerticalBox(Title);
 	TitleSlot->SetHorizontalAlignment(HAlign_Center);
-	TitleSlot->SetPadding(FMargin(0.0f, 28.0f, 0.0f, 82.0f));
+	TitleSlot->SetPadding(FMargin(0.0f, 12.0f, 0.0f, 38.0f));
 
 	UHorizontalBox* ButtonRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	UVerticalBoxSlot* ButtonRowSlot = RootBox->AddChildToVerticalBox(ButtonRow);
@@ -55,7 +67,7 @@ void UTTDMainMenuWidget::NativeOnInitialized()
 	for (UTTDActionButtonWidget* Button : Buttons)
 	{
 		UHorizontalBoxSlot* ButtonSlot = ButtonRow->AddChildToHorizontalBox(Button);
-		ButtonSlot->SetPadding(FMargin(20.0f));
+		ButtonSlot->SetPadding(FMargin(12.0f));
 		ButtonSlot->SetHorizontalAlignment(HAlign_Center);
 		ButtonSlot->SetVerticalAlignment(VAlign_Center);
 		ButtonSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
@@ -66,11 +78,11 @@ void UTTDMainMenuWidget::NativeOnInitialized()
 
 	StatusText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
 	StatusText->SetText(FText::FromString(TEXT("选择一个工坊入口继续。")));
-	TTDUIStyle::ApplyText(StatusText, 18, TTDUIStyle::MutedInk(), ETextJustify::Center, true);
+	TTDUIStyle::ApplyText(StatusText, 18, TTDUIStyle::Ink(), ETextJustify::Center, true);
 	StatusPanel->AddChild(StatusText);
 
 	UVerticalBoxSlot* StatusSlot = RootBox->AddChildToVerticalBox(StatusPanel);
-	StatusSlot->SetPadding(FMargin(0.0f, 54.0f, 0.0f, 0.0f));
+	StatusSlot->SetPadding(FMargin(12.0f, 26.0f, 12.0f, 6.0f));
 	StatusSlot->SetHorizontalAlignment(HAlign_Fill);
 }
 

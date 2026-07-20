@@ -9,9 +9,16 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "EngineUtils.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
+#include "HAL/PlatformMisc.h"
 #include "InputCoreTypes.h"
+#include "Misc/App.h"
+#include "Misc/Paths.h"
 #include "TTDBattleWorldSubsystem.h"
+#include "TTDDeveloperSettings.h"
+#include "TimerManager.h"
 #include "UI/TTDBattleLevelSelectWidget.h"
 #include "UI/TTDBattlePreparationWidget.h"
 #include "UI/TTDBattleHUDWidget.h"
@@ -21,6 +28,7 @@
 #include "UI/TTDUIDisplayNames.h"
 #include "UI/TTDWarehouseWidget.h"
 #include "TTDResearchSubsystem.h"
+#include "UnrealClient.h"
 
 namespace
 {
@@ -242,6 +250,7 @@ bool ATTDMenuPlayerController::ShowBattleLevel()
 
 	if (CurrentWidget)
 	{
+		CurrentWidget->SetIsFocusable(true);
 		FInputModeGameAndUI InputMode;
 		InputMode.SetWidgetToFocus(CurrentWidget->TakeWidget());
 		InputMode.SetHideCursorDuringCapture(false);
@@ -296,6 +305,7 @@ bool ATTDMenuPlayerController::StartPreparedBattle(const FName LevelId, const FT
 
 	if (CurrentWidget)
 	{
+		CurrentWidget->SetIsFocusable(true);
 		FInputModeGameAndUI InputMode;
 		InputMode.SetWidgetToFocus(CurrentWidget->TakeWidget());
 		InputMode.SetHideCursorDuringCapture(false);
@@ -380,6 +390,70 @@ void ATTDMenuPlayerController::SetBattleStatusMessage(const FText& Message)
 	}
 }
 
+void ATTDMenuPlayerController::TTDCaptureVisualValidation()
+{
+	const UTTDDeveloperSettings* Settings = GetDefault<UTTDDeveloperSettings>();
+	if (!FApp::IsUnattended() && (!Settings || !Settings->bShowBattleTestCheatButton))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("TTDCaptureVisualValidation is available only in unattended runs or when the battle test control is enabled."));
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		UE_LOG(LogTemp, Error, TEXT("TTDCaptureVisualValidation could not access a world."));
+		return;
+	}
+
+	auto ScheduleStep = [this, World](const float DelaySeconds, TFunction<void()>&& Step)
+	{
+		FTimerHandle TimerHandle;
+		World->GetTimerManager().SetTimer(
+			TimerHandle,
+			FTimerDelegate::CreateWeakLambda(this, MoveTemp(Step)),
+			DelaySeconds,
+			false);
+	};
+
+	ScheduleStep(0.75f, [this]() { CaptureVisualValidationScreenshot(TEXT("Start")); });
+	ScheduleStep(1.50f, [this]() { ShowMainScreen(); });
+	ScheduleStep(2.25f, [this]() { CaptureVisualValidationScreenshot(TEXT("Main")); });
+	ScheduleStep(3.00f, [this]() { ShowResearchLab(); });
+	ScheduleStep(3.75f, [this]() { CaptureVisualValidationScreenshot(TEXT("Research")); });
+	ScheduleStep(4.50f, [this]() { ShowBattleLevelSelect(); });
+	ScheduleStep(5.25f, [this]() { CaptureVisualValidationScreenshot(TEXT("LevelSelect")); });
+	ScheduleStep(6.00f, [this]()
+	{
+		if (!ShowBattleLevel())
+		{
+			UE_LOG(LogTemp, Error, TEXT("TTDCaptureVisualValidation could not start the battle: %s"), *LastBattleFailureReason.ToString());
+		}
+	});
+	ScheduleStep(8.00f, [this]() { CaptureVisualValidationScreenshot(TEXT("Battle")); });
+	ScheduleStep(9.00f, []() { FPlatformMisc::RequestExit(false); });
+
+	UE_LOG(LogTemp, Display, TEXT("TTD visual validation sequence scheduled."));
+}
+
+void ATTDMenuPlayerController::CaptureVisualValidationScreenshot(const TCHAR* StageName) const
+{
+	FIntPoint ViewportSize(0, 0);
+	if (GEngine && GEngine->GameViewport && GEngine->GameViewport->Viewport)
+	{
+		ViewportSize = GEngine->GameViewport->Viewport->GetSizeXY();
+	}
+
+	const FString Filename = FString::Printf(
+		TEXT("TTD_%s_%dx%d.png"),
+		StageName,
+		FMath::Max(0, ViewportSize.X),
+		FMath::Max(0, ViewportSize.Y));
+	const FString ScreenshotPath = FPaths::Combine(FPaths::ScreenShotDir(), Filename);
+	FScreenshotRequest::RequestScreenshot(ScreenshotPath, true, false);
+	UE_LOG(LogTemp, Display, TEXT("TTD visual validation screenshot requested: %s"), *ScreenshotPath);
+}
+
 void ATTDMenuPlayerController::ShowWidget(const TSubclassOf<UUserWidget> WidgetClass)
 {
 	if (CurrentWidget)
@@ -401,6 +475,7 @@ void ATTDMenuPlayerController::ShowWidget(const TSubclassOf<UUserWidget> WidgetC
 
 	CurrentWidget->AddToViewport();
 
+	CurrentWidget->SetIsFocusable(true);
 	FInputModeUIOnly InputMode;
 	InputMode.SetWidgetToFocus(CurrentWidget->TakeWidget());
 	SetInputMode(InputMode);

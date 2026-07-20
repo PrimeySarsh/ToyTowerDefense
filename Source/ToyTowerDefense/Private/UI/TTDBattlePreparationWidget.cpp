@@ -121,6 +121,7 @@ void UTTDBattlePreparationWidget::NativeTick(const FGeometry& MyGeometry, const 
 void UTTDBattlePreparationWidget::BuildLayout()
 {
 	UBorder* Root = MakeBattlePreparationPanel(WidgetTree, TTDUIStyle::Backdrop(), FMargin(32.0f, 28.0f));
+	TTDUIStyle::ApplyScreenBackground(Root, ETTDScreenBackground::Battle, FMargin(32.0f, 28.0f));
 	WidgetTree->RootWidget = Root;
 
 	UVerticalBox* RootBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());

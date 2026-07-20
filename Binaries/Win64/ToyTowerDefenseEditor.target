@@ -10,7 +10,7 @@
 	"Project": "../../ToyTowerDefense.uproject",
 	"Launch": "$(EngineDir)/Binaries/Win64/UnrealEditor.exe",
 	"LaunchCmd": "$(EngineDir)/Binaries/Win64/UnrealEditor-Cmd.exe",
-	"Version":
+	"Version": 
 	{
 		"MajorVersion": 5,
 		"MinorVersion": 8,

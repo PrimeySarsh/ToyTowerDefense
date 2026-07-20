@@ -11,6 +11,7 @@ UTTDDeveloperSettings::UTTDDeveloperSettings()
 	GameplayTagDataTables.Add(TAG_TTD_DataTable_Battle_Levels);
 	GameplayTagDataTables.Add(TAG_TTD_DataTable_Battle_Waves);
 	GameplayTagDataTables.Add(TAG_TTD_DataTable_Battle_Enemies);
+	GameplayTagDataTables.Add(TAG_TTD_DataTable_Battle_FriendlyUnits);
 	GameplayTagDataTables.Add(TAG_TTD_DataTable_Battle_Buildings);
 	GameplayTagDataTables.Add(TAG_TTD_DataTable_Battle_ToyBoxRewards);
 	GameplayTagDataTables.Add(TAG_TTD_DataTable_Battle_HeightEffects);
@@ -18,6 +19,7 @@ UTTDDeveloperSettings::UTTDDeveloperSettings()
 	DefaultUnlockedDiagramIds = { TEXT("BasicTower"), TEXT("ProjectileTower") };
 	DefaultUnlockedToyBoxIds = { TEXT("BasicToyBox"), TEXT("MechanicToyBox"), TEXT("EnergyToyBox") };
 	DefaultUnlockedPartIds = { TEXT("Gear"), TEXT("Spring") };
+	DefaultStartingToyBoxInventory = { FTTDNameStack(TEXT("BasicToyBox"), 1) };
 }
 
 UDataTable* UTTDDeveloperSettings::GetDataTableForTag(const FGameplayTag DataTableTag) const

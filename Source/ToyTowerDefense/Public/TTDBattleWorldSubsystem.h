@@ -216,6 +216,9 @@ public:
 	bool IsPostBattleReturnReady() const { return bPostBattleReturnReady; }
 
 	UFUNCTION(BlueprintPure, Category = "Toy Tower Defense|Battle")
+	FText GetConfigurationErrorReason() const { return ConfigurationErrorReason; }
+
+	UFUNCTION(BlueprintPure, Category = "Toy Tower Defense|Battle")
 	TArray<FTTDBattleLevelDefinition> GetBattleLevelDefinitions() const;
 
 	UFUNCTION(BlueprintCallable, Category = "Toy Tower Defense|Battle")
@@ -332,6 +335,7 @@ private:
 	bool bBroadcastedInitialState = false;
 	bool bUseFrozenProgress = false;
 	bool bPostBattleReturnReady = false;
+	FText ConfigurationErrorReason;
 
 	void LoadDefinitionsFromSettings();
 	void GatherPlacedActors();

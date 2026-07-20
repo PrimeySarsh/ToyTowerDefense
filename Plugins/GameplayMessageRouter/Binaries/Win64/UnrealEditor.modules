@@ -1,6 +1,6 @@
 {
 	"BuildId": "55116800",
-	"Modules":
+	"Modules": 
 	{
 		"GameplayMessageNodes": "UnrealEditor-GameplayMessageNodes.dll",
 		"GameplayMessageRuntime": "UnrealEditor-GameplayMessageRuntime.dll"

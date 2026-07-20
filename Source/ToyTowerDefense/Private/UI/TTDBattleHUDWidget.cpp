@@ -205,7 +205,7 @@ void UTTDBattleHUDWidget::BuildLayout()
 	RootOverlay->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 	WidgetTree->RootWidget = RootOverlay;
 
-	UBorder* TopBar = MakeBattleHUDPanel(WidgetTree, FLinearColor(0.98f, 0.91f, 0.74f, 0.92f), FMargin(18.0f, 10.0f));
+	UBorder* TopBar = MakeBattleHUDPanel(WidgetTree, FLinearColor(0.188f, 0.149f, 0.114f, 0.88f), FMargin(18.0f, 10.0f));
 	UOverlaySlot* TopBarSlot = RootOverlay->AddChildToOverlay(TopBar);
 	TopBarSlot->SetHorizontalAlignment(HAlign_Fill);
 	TopBarSlot->SetVerticalAlignment(VAlign_Top);
@@ -214,12 +214,12 @@ void UTTDBattleHUDWidget::BuildLayout()
 	UHorizontalBox* TopRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	TopBar->AddChild(TopRow);
 
-	StateText = MakeBattleHUDText(WidgetTree, FText::GetEmpty(), 18);
-	PhaseText = MakeBattleHUDText(WidgetTree, FText::GetEmpty(), 16);
-	WaveText = MakeBattleHUDText(WidgetTree, FText::GetEmpty(), 16);
-	ProgressText = MakeBattleHUDText(WidgetTree, FText::GetEmpty(), 16);
-	CastleText = MakeBattleHUDText(WidgetTree, FText::GetEmpty(), 16);
-	CurrencyText = MakeBattleHUDText(WidgetTree, FText::GetEmpty(), 16);
+	StateText = MakeBattleHUDText(WidgetTree, FText::GetEmpty(), 18, TTDUIStyle::Cream());
+	PhaseText = MakeBattleHUDText(WidgetTree, FText::GetEmpty(), 16, TTDUIStyle::Cream());
+	WaveText = MakeBattleHUDText(WidgetTree, FText::GetEmpty(), 16, TTDUIStyle::Cream());
+	ProgressText = MakeBattleHUDText(WidgetTree, FText::GetEmpty(), 16, TTDUIStyle::Cream());
+	CastleText = MakeBattleHUDText(WidgetTree, FText::GetEmpty(), 16, TTDUIStyle::Cream());
+	CurrencyText = MakeBattleHUDText(WidgetTree, FText::GetEmpty(), 16, TTDUIStyle::Cream());
 
 	TArray<UTextBlock*> TopTexts = {
 		StateText.Get(),
@@ -237,7 +237,7 @@ void UTTDBattleHUDWidget::BuildLayout()
 		TextSlot->SetVerticalAlignment(VAlign_Center);
 	}
 
-	UBorder* InfoPanel = MakeBattleHUDPanel(WidgetTree, FLinearColor(1.0f, 0.96f, 0.84f, 0.90f), FMargin(16.0f));
+	UBorder* InfoPanel = MakeBattleHUDPanel(WidgetTree, FLinearColor(0.188f, 0.149f, 0.114f, 0.78f), FMargin(16.0f));
 	UOverlaySlot* InfoPanelSlot = RootOverlay->AddChildToOverlay(InfoPanel);
 	InfoPanelSlot->SetHorizontalAlignment(HAlign_Left);
 	InfoPanelSlot->SetVerticalAlignment(VAlign_Top);
@@ -246,10 +246,10 @@ void UTTDBattleHUDWidget::BuildLayout()
 	UVerticalBox* InfoBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	InfoPanel->AddChild(InfoBox);
 
-	SelectedText = MakeBattleHUDText(WidgetTree, FText::GetEmpty(), 16, TTDUIStyle::Ink());
-	BuildingCapacityText = MakeBattleHUDText(WidgetTree, FText::GetEmpty(), 15, TTDUIStyle::Ink());
-	BuildingLevelCapText = MakeBattleHUDText(WidgetTree, FText::GetEmpty(), 15, TTDUIStyle::Ink());
-	InventoryText = MakeBattleHUDText(WidgetTree, FText::GetEmpty(), 15, TTDUIStyle::MutedInk());
+	SelectedText = MakeBattleHUDText(WidgetTree, FText::GetEmpty(), 16, TTDUIStyle::Cream());
+	BuildingCapacityText = MakeBattleHUDText(WidgetTree, FText::GetEmpty(), 15, TTDUIStyle::Cream());
+	BuildingLevelCapText = MakeBattleHUDText(WidgetTree, FText::GetEmpty(), 15, TTDUIStyle::Cream());
+	InventoryText = MakeBattleHUDText(WidgetTree, FText::GetEmpty(), 15, FLinearColor(0.88f, 0.82f, 0.70f, 1.0f));
 	InfoBox->AddChildToVerticalBox(SelectedText);
 	UVerticalBoxSlot* CapacitySlot = InfoBox->AddChildToVerticalBox(BuildingCapacityText);
 	CapacitySlot->SetPadding(FMargin(0.0f, 8.0f, 0.0f, 0.0f));
@@ -258,16 +258,16 @@ void UTTDBattleHUDWidget::BuildLayout()
 	UVerticalBoxSlot* InventorySlot = InfoBox->AddChildToVerticalBox(InventoryText);
 	InventorySlot->SetPadding(FMargin(0.0f, 8.0f, 0.0f, 0.0f));
 
-	UBorder* DetailPanel = MakeBattleHUDPanel(WidgetTree, FLinearColor(1.0f, 0.96f, 0.84f, 0.90f), FMargin(14.0f));
+	UBorder* DetailPanel = MakeBattleHUDPanel(WidgetTree, FLinearColor(0.188f, 0.149f, 0.114f, 0.78f), FMargin(14.0f));
 	UOverlaySlot* DetailPanelSlot = RootOverlay->AddChildToOverlay(DetailPanel);
 	DetailPanelSlot->SetHorizontalAlignment(HAlign_Left);
 	DetailPanelSlot->SetVerticalAlignment(VAlign_Top);
-	DetailPanelSlot->SetPadding(FMargin(16.0f, 270.0f, 0.0f, 0.0f));
+	DetailPanelSlot->SetPadding(FMargin(16.0f, 320.0f, 0.0f, 0.0f));
 
 	BuildingDetailBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	DetailPanel->AddChild(BuildingDetailBox);
-	BuildingDetailBox->AddChildToVerticalBox(MakeBattleHUDText(WidgetTree, FText::FromString(TEXT("建筑详情")), 18, TTDUIStyle::Ink(), ETextJustify::Center));
-	BuildingDetailText = MakeBattleHUDText(WidgetTree, FText::FromString(TEXT("点击已建建筑查看详情。")), 14, TTDUIStyle::MutedInk());
+	BuildingDetailBox->AddChildToVerticalBox(MakeBattleHUDText(WidgetTree, FText::FromString(TEXT("建筑详情")), 18, TTDUIStyle::Cream(), ETextJustify::Center));
+	BuildingDetailText = MakeBattleHUDText(WidgetTree, FText::FromString(TEXT("点击已建建筑查看详情。")), 14, FLinearColor(0.88f, 0.82f, 0.70f, 1.0f));
 	UVerticalBoxSlot* DetailTextSlot = BuildingDetailBox->AddChildToVerticalBox(BuildingDetailText);
 	DetailTextSlot->SetPadding(FMargin(0.0f, 8.0f, 0.0f, 8.0f));
 
@@ -324,13 +324,13 @@ void UTTDBattleHUDWidget::BuildLayout()
 		CheatButtonSlot->SetPadding(FMargin(0.0f));
 	}
 
-	UBorder* StatusPanel = MakeBattleHUDPanel(WidgetTree, FLinearColor(0.98f, 0.91f, 0.74f, 0.92f), FMargin(18.0f, 10.0f));
+	UBorder* StatusPanel = MakeBattleHUDPanel(WidgetTree, FLinearColor(0.188f, 0.149f, 0.114f, 0.86f), FMargin(18.0f, 10.0f));
 	UOverlaySlot* StatusPanelSlot = RootOverlay->AddChildToOverlay(StatusPanel);
 	StatusPanelSlot->SetHorizontalAlignment(HAlign_Left);
 	StatusPanelSlot->SetVerticalAlignment(VAlign_Bottom);
 	StatusPanelSlot->SetPadding(FMargin(16.0f, 0.0f, 0.0f, 16.0f));
 
-	StatusText = MakeBattleHUDText(WidgetTree, FText::FromString(TEXT("准备作战。")), 16, TTDUIStyle::MutedInk());
+	StatusText = MakeBattleHUDText(WidgetTree, FText::FromString(TEXT("准备作战。")), 16, TTDUIStyle::Cream());
 	StatusPanel->AddChild(StatusText);
 
 	VictoryOverlay = MakeBattleHUDPanel(WidgetTree, FLinearColor(0.188f, 0.149f, 0.114f, 0.72f), FMargin(24.0f));
@@ -340,13 +340,28 @@ void UTTDBattleHUDWidget::BuildLayout()
 	VictoryOverlaySlot->SetVerticalAlignment(VAlign_Fill);
 
 	UBorder* VictoryCard = MakeBattleHUDPanel(WidgetTree, TTDUIStyle::Paper(), FMargin(30.0f, 24.0f));
+	USizeBox* VictoryCardBounds = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+	VictoryCardBounds->SetWidthOverride(460.0f);
+	VictoryCardBounds->AddChild(VictoryCard);
+	UOverlay* VictoryCenterLayer = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass());
+	UOverlaySlot* VictoryCardSlot = VictoryCenterLayer->AddChildToOverlay(VictoryCardBounds);
+	VictoryCardSlot->SetHorizontalAlignment(HAlign_Center);
+	VictoryCardSlot->SetVerticalAlignment(VAlign_Center);
 	UVerticalBox* VictoryBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	VictoryCard->AddChild(VictoryBox);
-	VictoryBox->AddChildToVerticalBox(MakeBattleHUDText(WidgetTree, FText::FromString(TEXT("胜利")), 38, TTDUIStyle::Ink(), ETextJustify::Center));
+	ResultTitleText = MakeBattleHUDText(WidgetTree, FText::FromString(TEXT("战斗结束")), 38, TTDUIStyle::Ink(), ETextJustify::Center);
+	VictoryBox->AddChildToVerticalBox(ResultTitleText);
 	VictoryText = MakeBattleHUDText(WidgetTree, FText::FromString(TEXT("5 秒后返回选关")), 20, TTDUIStyle::MutedInk(), ETextJustify::Center);
 	UVerticalBoxSlot* VictoryTextSlot = VictoryBox->AddChildToVerticalBox(VictoryText);
 	VictoryTextSlot->SetPadding(FMargin(0.0f, 10.0f, 0.0f, 0.0f));
-	VictoryOverlay->AddChild(VictoryCard);
+
+	FSimpleDelegate ReturnDelegate;
+	ReturnDelegate.BindUObject(this, &UTTDBattleHUDWidget::HandleReturnToLevelSelectClicked);
+	UTTDActionButtonWidget* ReturnButton = WidgetTree->ConstructWidget<UTTDActionButtonWidget>(UTTDActionButtonWidget::StaticClass());
+	ReturnButton->Configure(FText::FromString(TEXT("返回关卡选择")), true, ReturnDelegate, ETTDActionButtonVariant::Primary);
+	UVerticalBoxSlot* ReturnButtonSlot = VictoryBox->AddChildToVerticalBox(ReturnButton);
+	ReturnButtonSlot->SetPadding(FMargin(0.0f, 20.0f, 0.0f, 0.0f));
+	VictoryOverlay->AddChild(VictoryCenterLayer);
 }
 
 void UTTDBattleHUDWidget::BuildActionLists()
@@ -1043,15 +1058,26 @@ void UTTDBattleHUDWidget::RefreshCastleHealthText(const float CurrentHealth, con
 
 void UTTDBattleHUDWidget::RefreshVictoryOverlay(const UTTDBattleWorldSubsystem& BattleSubsystem, const bool bForce)
 {
-	const bool bShowVictoryOverlay = BattleSubsystem.GetBattleState() == ETTDBattleState::Victory
-		&& BattleSubsystem.GetBattlePhase() == ETTDBattlePhase::VictoryDelay;
+	const ETTDBattleState State = BattleSubsystem.GetBattleState();
+	const bool bShowVictoryOverlay = State == ETTDBattleState::Victory
+		|| State == ETTDBattleState::Defeat
+		|| State == ETTDBattleState::ConfigurationError;
 	if (VictoryOverlay && (bForce || bLastVictoryOverlayVisible != bShowVictoryOverlay))
 	{
 		VictoryOverlay->SetVisibility(bShowVictoryOverlay ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 		bLastVictoryOverlayVisible = bShowVictoryOverlay;
 	}
 
-	if (VictoryText && bShowVictoryOverlay)
+	if (ResultTitleText && bShowVictoryOverlay)
+	{
+		ResultTitleText->SetText(State == ETTDBattleState::Victory
+			? FText::FromString(TEXT("胜利"))
+			: (State == ETTDBattleState::Defeat
+				? FText::FromString(TEXT("防线失守"))
+				: FText::FromString(TEXT("配置错误"))));
+	}
+
+	if (VictoryText && State == ETTDBattleState::Victory)
 	{
 		const int32 VictoryRemainingSeconds = FMath::CeilToInt(BattleSubsystem.GetPhaseRemainingSeconds());
 		if (bForce || LastVictoryRemainingSeconds != VictoryRemainingSeconds)
@@ -1061,6 +1087,19 @@ void UTTDBattleHUDWidget::RefreshVictoryOverlay(const UTTDBattleWorldSubsystem& 
 				FText::AsNumber(VictoryRemainingSeconds)));
 			LastVictoryRemainingSeconds = VictoryRemainingSeconds;
 		}
+	}
+	else if (VictoryText && State == ETTDBattleState::Defeat)
+	{
+		VictoryText->SetText(FText::FromString(TEXT("城堡已被摧毁，请返回关卡选择重新整备。")));
+		LastVictoryRemainingSeconds = INDEX_NONE;
+	}
+	else if (VictoryText && State == ETTDBattleState::ConfigurationError)
+	{
+		const FText FailureReason = BattleSubsystem.GetConfigurationErrorReason();
+		VictoryText->SetText(FailureReason.IsEmpty()
+			? FText::FromString(TEXT("战斗配置不完整，请检查 DeveloperSettings 与 DataTable。"))
+			: FailureReason);
+		LastVictoryRemainingSeconds = INDEX_NONE;
 	}
 	else
 	{
@@ -1084,6 +1123,20 @@ void UTTDBattleHUDWidget::HandleBattleStateChanged(FGameplayTag Channel, const F
 {
 	RefreshStateText(Message.State);
 	RefreshTimedTexts(true);
+}
+
+void UTTDBattleHUDWidget::HandleReturnToLevelSelectClicked()
+{
+	if (bReturnedAfterVictory)
+	{
+		return;
+	}
+
+	bReturnedAfterVictory = true;
+	if (ATTDMenuPlayerController* Controller = GetOwningPlayer<ATTDMenuPlayerController>())
+	{
+		Controller->ShowBattleLevelSelect();
+	}
 }
 
 void UTTDBattleHUDWidget::HandleBattlePhaseChanged(FGameplayTag Channel, const FTTDBattlePhaseChangedMessage& Message)

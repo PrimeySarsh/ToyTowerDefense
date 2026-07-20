@@ -30,9 +30,8 @@ ATTDBattleBackgroundActor::ATTDBattleBackgroundActor()
 
 	KeyLight = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("KeyLight"));
 	KeyLight->SetupAttachment(SceneRoot);
-	KeyLight->SetRelativeRotation(FRotator(-55.0f, -35.0f, 0.0f));
-	KeyLight->SetIntensity(1.5f);
 	KeyLight->SetCastShadows(false);
+	KeyLight->SetVisibility(false, true);
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMeshAsset(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	if (CubeMeshAsset.Succeeded())
@@ -63,6 +62,16 @@ void ATTDBattleBackgroundActor::ConfigureBackground(const FTTDBattleBackgroundDe
 {
 	Definition = InDefinition;
 	ApplyDefinition();
+}
+
+bool ATTDBattleBackgroundActor::IsKeyLightEnabled() const
+{
+	return KeyLight && KeyLight->IsVisible();
+}
+
+float ATTDBattleBackgroundActor::GetKeyLightIntensity() const
+{
+	return KeyLight ? KeyLight->Intensity : 0.0f;
 }
 
 void ATTDBattleBackgroundActor::ApplyDefinition()
@@ -108,6 +117,10 @@ void ATTDBattleBackgroundActor::ApplyDefinition()
 
 	if (KeyLight)
 	{
+		KeyLight->SetVisibility(Definition.bEnableKeyLight, true);
+		KeyLight->SetIntensity(FMath::Max(0.0f, Definition.KeyLightIntensity));
+		KeyLight->SetRelativeRotation(Definition.KeyLightRotation);
+		KeyLight->SetForwardShadingPriority(FMath::Max(0, Definition.KeyLightForwardShadingPriority));
 		KeyLight->SetLightColor(Definition.LightColor);
 	}
 }
